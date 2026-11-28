@@ -31,10 +31,18 @@ const types = [
   "expenses",
   "gross-profit",
   "net-profit",
+  "daily-closing",
   "shifts",
 ] as const;
 
 type Column = { key: string; label: string };
+
+type ReportResult = {
+  data: Record<string, unknown>[];
+  total: number;
+  columns: Column[];
+  totals?: Record<string, unknown>;
+};
 
 const columns = (...values: string[]): Column[] =>
   values.map((v) => {
@@ -61,6 +69,7 @@ export const reportTitles: Record<string, string> = {
   expenses: "المصروفات",
   "gross-profit": "مجمل الربح",
   "net-profit": "صافي الربح",
+  "daily-closing": "تقفيلة اليوم",
   shifts: "ورديات درج المحل",
 };
 
@@ -90,13 +99,19 @@ function authority(kind: string, user: Actor) {
     assert(has("cash.close_shift"), "FORBIDDEN", "غير مسموح", 403);
 }
 
+type ReportQuery = {
+  sql: Prisma.Sql;
+  columns: Column[];
+  order?: Prisma.Sql;
+};
+
 function queryFor(
   kind: string,
   from: Date,
   to: Date,
   user: Actor,
   cashierId?: string,
-): { sql: Prisma.Sql; columns: Column[] } {
+): ReportQuery {
   const scope = user.permissions.includes("sales.view_all")
     ? Prisma.empty
     : Prisma.sql`AND s."userId"=${user.id}::uuid`;
@@ -257,6 +272,65 @@ function queryFor(
         "amount:القيمة",
       ),
     };
+  if (kind === "daily-closing") {
+    // One row per Cairo day: what the day sold, gave back, discounted and spent,
+    // then what the drawer should hold at close and what was actually counted.
+    // Drawer figures come from the same cash movements the shift close uses, so
+    // the expected column equals the shift's own expected cash.
+    const day = (value: Prisma.Sql) =>
+      Prisma.sql`to_char(${value} AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD')`;
+    return {
+      sql: Prisma.sql`WITH sale_days AS (
+   SELECT ${day(Prisma.sql`s."createdAt"`)} dt,SUM(s.total) sales,SUM(s.discount) discount
+   FROM "Sale" s WHERE s."createdAt">=${from} AND s."createdAt"<=${to} ${scope} GROUP BY 1
+  ), return_days AS (
+   SELECT ${day(Prisma.sql`r."createdAt"`)} dt,SUM(r.total) returned
+   FROM "SaleReturn" r JOIN "Sale" s ON s.id=r."saleId" WHERE r."createdAt">=${from} AND r."createdAt"<=${to} ${scope} GROUP BY 1
+  ), expense_days AS (
+   SELECT ${day(Prisma.sql`e.date`)} dt,SUM(e.amount) spent
+   FROM "Expense" e WHERE e.date>=${from} AND e.date<=${to} AND e.method='CASH' AND e.status='APPROVED' GROUP BY 1
+  ), shift_days AS (
+   SELECT ${day(Prisma.sql`s."openedAt"`)} dt,SUM(s."openingCash") opening,
+    SUM(s."countedCash") FILTER (WHERE s."closedAt" IS NOT NULL) counted,
+    SUM(s.difference) FILTER (WHERE s."closedAt" IS NOT NULL) difference
+   FROM "CashShift" s WHERE s."openedAt">=${from} AND s."openedAt"<=${to} GROUP BY 1
+  ), cash_days AS (
+   SELECT ${day(Prisma.sql`s."openedAt"`)} dt,SUM(m.amount) moved
+   FROM "CashMovement" m JOIN "CashShift" s ON s.id=m."shiftId" WHERE s."openedAt">=${from} AND s."openedAt"<=${to} GROUP BY 1
+  ), days AS (
+   SELECT dt FROM sale_days UNION SELECT dt FROM return_days
+   UNION SELECT dt FROM expense_days UNION SELECT dt FROM shift_days
+  ) SELECT d.dt label,
+   ROUND(COALESCE(sd.sales,0)-COALESCE(rd.returned,0),2)::text "netSales",
+   ROUND(COALESCE(rd.returned,0),2)::text returns,
+   ROUND(COALESCE(sd.discount,0),2)::text discounts,
+   ROUND(COALESCE(ed.spent,0),2)::text "cashExpenses",
+   ROUND(COALESCE(sh.opening,0),2)::text opening,
+   ROUND(COALESCE(sh.opening,0)+COALESCE(cd.moved,0),2)::text expected,
+   ROUND(sh.counted,2)::text counted,
+   ROUND(sh.difference,2)::text difference
+   FROM days d
+   LEFT JOIN sale_days sd ON sd.dt=d.dt
+   LEFT JOIN return_days rd ON rd.dt=d.dt
+   LEFT JOIN expense_days ed ON ed.dt=d.dt
+   LEFT JOIN shift_days sh ON sh.dt=d.dt
+   LEFT JOIN cash_days cd ON cd.dt=d.dt`,
+      order: Prisma.sql`t.label::text DESC`,
+      columns: columns(
+        "label:اليوم",
+        "netSales:صافي المبيعات",
+        "returns:المرتجعات",
+        "discounts:الخصومات",
+        ...(user.permissions.includes("expenses.view")
+          ? ["cashExpenses:المصروفات النقدية"]
+          : []),
+        "opening:النقد الافتتاحي",
+        "expected:المتوقع في الدرج",
+        "counted:المعدود",
+        "difference:الفرق",
+      ),
+    };
+  }
   return {
     sql: Prisma.sql`SELECT r.name label,u.name cashier,s."openedAt" opened,s."closedAt" closed,s."openingCash"::text opening,s."expectedCash"::text expected,s."countedCash"::text counted,s.difference::text difference FROM "CashShift" s JOIN "User" u ON u.id=s."userId" JOIN "Register" r ON r.id=s."registerId" WHERE s."openedAt">=${from} AND s."openedAt"<=${to} `,
     columns: columns(
@@ -322,7 +396,7 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
       );
       const take = format === "json" ? page(req.query).take : 10001;
       const result = await db.$transaction(
-        async (tx) => {
+        async (tx): Promise<ReportResult> => {
           if (kind === "gross-profit" || kind === "net-profit") {
             const d = await dashboardData(tx, actor(req), from, to);
             const cols = columns(
@@ -352,8 +426,26 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
             Prisma.sql`SELECT COUNT(*) total FROM (${report.sql}) t ${filter}`,
           );
           const rows = await tx.$queryRaw<Record<string, unknown>[]>(
-            Prisma.sql`SELECT * FROM (${report.sql}) t ${filter} ORDER BY t.label::text, row_to_json(t)::text LIMIT ${take} OFFSET ${format === "json" ? offset : 0}`,
+            Prisma.sql`SELECT * FROM (${report.sql}) t ${filter} ORDER BY ${report.order ?? Prisma.sql`t.label::text`}, row_to_json(t)::text LIMIT ${take} OFFSET ${format === "json" ? offset : 0}`,
           );
+          if (kind === "daily-closing") {
+            // Period totals for the whole range, not only the visible page.
+            const keys = report.columns
+              .map((c) => c.key)
+              .filter((key) => key !== "label");
+            const sums = keys
+              .map((key) => `ROUND(SUM(t."${key}"::numeric),2)::text "${key}"`)
+              .join(",");
+            const [totals] = await tx.$queryRaw<Record<string, unknown>[]>(
+              Prisma.sql`SELECT ${Prisma.raw(sums)} FROM (${report.sql}) t ${filter}`,
+            );
+            return {
+              data: rows,
+              total: Number(count[0]!.total),
+              columns: report.columns,
+              totals,
+            };
+          }
           if (kind === "cashier") {
             const setting = await tx.systemSetting.findUnique({ where: { key: "store" } });
             const rate = D(String((setting?.value as Record<string, unknown>)?.cashierCommissionRate ?? "1"));
@@ -407,6 +499,8 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
         res.json({ ...result, ...listResult(req.query,data,result.total), title: reportTitles[kind] });
         return;
       }
+      if (result.totals)
+        data.push({ label: "إجمالي الفترة", ...result.totals });
       assert(
         result.total <= 10000,
         "EXPORT_LIMIT",
@@ -455,6 +549,7 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
         "expected",
         "counted",
         "difference",
+        "cashExpenses",
         "grossSales",
         "discounts",
         "returns",

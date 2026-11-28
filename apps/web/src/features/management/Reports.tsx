@@ -4,6 +4,8 @@ import { usePagination } from "../../hooks/usePagination";
 import { useState } from "react";
 import { Header, ErrorMessage } from "../shared/Controls";
 import { Grid, useRows, FormField, PageState, allowed } from "./Tools";
+import { DailyClosing } from "./DailyClosing";
+import { boundary, localDate, rangeValid } from "./reportRange";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { FileSpreadsheet, FileText, Printer, Search } from "lucide-react";
 import "./management.css";
@@ -28,42 +30,46 @@ const types = [
   ["net-profit", "صافي الربح"],
   ["shifts", "الورديات"],
 ];
-const localDate = (v: Date) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(v);
 export function Reports() {
+  const [tab, setTab] = useState<"detail" | "closing">("detail");
+  return (
+    <>
+      <Header
+        title={tab === "closing" ? "تقفيلة اليوم" : "التقارير التفصيلية"}
+        subtitle={
+          tab === "closing"
+            ? "لكل يوم: صافي المبيعات والمرتجعات والخصومات والمصروفات النقدية، والفلوس اللي المفروض تكون في الدرج آخر اليوم جنب المعدود والفرق"
+            : "الفترات بتوقيت القاهرة؛ صافي المبيعات يعكس مرتجعات الفترة، والأرصدة المخزنية وأرصدة الموردين حالية"
+        }
+      />
+      <div className="management-tabs" role="tablist">
+        {[
+          ["detail", "التقارير التفصيلية"],
+          ["closing", "تقفيلة اليوم"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            className={`btn ${tab === key ? "btn-primary" : "btn-outline"}`}
+            onClick={() => setTab(key as "detail" | "closing")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "closing" ? <DailyClosing /> : <DetailReports />}
+    </>
+  );
+}
+function DetailReports() {
   const [kind, setKind] = useState("daily"),
     [q, setQ] = useState(""),
     [cashierId, setCashierId] = useState(""),
     [from, setFrom] = useState(localDate(new Date(Date.now() - 30 * 86400000))),
     [to, setTo] = useState(localDate(new Date()));
   const { debounced, searchPending } = useDebouncedSearch(q);
-  // Send explicit Egypt calendar boundaries; Intl resolves Cairo's seasonal offset for each date.
-  function boundary(day: string, end = false) {
-    const target = end
-      ? new Date(new Date(day + "T00:00:00Z").getTime() + 86400000)
-          .toISOString()
-          .slice(0, 10)
-      : day;
-    const center = new Date(target + "T00:00:00Z").getTime();
-    let low = center - 18 * 3600000,
-      high = center + 18 * 3600000;
-    while (high - low > 1) {
-      const mid = Math.floor((low + high) / 2);
-      if (localDate(new Date(mid)) >= target) high = mid;
-      else low = mid;
-    }
-    return new Date(high - (end ? 1 : 0)).toISOString();
-  }
-  const valid =
-    !!from &&
-    !!to &&
-    from <= to &&
-    new Date(to).getTime() - new Date(from).getTime() < 366 * 86400000;
+  const valid = rangeValid(from, to);
   const params = new URLSearchParams({
     from: valid ? boundary(from) : "",
     to: valid ? boundary(to, true) : "",
@@ -86,10 +92,6 @@ export function Reports() {
   );
   return (
     <>
-      <Header
-        title="التقارير التفصيلية"
-        subtitle="الفترات بتوقيت القاهرة؛ صافي المبيعات يعكس مرتجعات الفترة، والأرصدة المخزنية وأرصدة الموردين حالية"
-      />
       <section className="panel management-card">
         <div className="report-top">
           <div className="management-tools report-controls">
