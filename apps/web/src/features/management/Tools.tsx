@@ -57,9 +57,11 @@ export const patch = (path: string, body: unknown) =>
 export function Grid({
   rows,
   columns,
+  footer,
 }: {
   rows: Row[];
   columns: { label: string; render: (r: Row) => ReactNode }[];
+  footer?: Row;
 }) {
   return (
     <div className="management-table">
@@ -82,6 +84,17 @@ export function Grid({
             </tr>
           ))}
         </tbody>
+        {footer && rows.length > 0 && (
+          <tfoot>
+            <tr className="management-total-row">
+              {columns.map((c, j) => (
+                <td key={j} data-label={c.label}>
+                  {c.render(footer)}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
       {!rows.length && <p className="empty">لا توجد نتائج</p>}
     </div>

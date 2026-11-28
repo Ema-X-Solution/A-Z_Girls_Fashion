@@ -118,6 +118,15 @@
   padding-inline: 8px;
 }
 
+/* Period total under a report table */
+.management-total-row td {
+  font-weight: 700;
+  border-top: 2px solid var(--gold);
+}
+.management-total-row td:first-child {
+  color: var(--gold);
+}
+
 /* Daily sales report on small screens: each day becomes a card instead of a wide row */
 @media (max-width: 700px) {
   .report-daily-cards .management-table {
@@ -125,6 +134,7 @@
   }
   .report-daily-cards .management-table table,
   .report-daily-cards .management-table tbody,
+  .report-daily-cards .management-table tfoot,
   .report-daily-cards .management-table td {
     display: block;
   }
@@ -136,6 +146,14 @@
     margin: 10px 0;
     padding: 12px 14px;
     border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .report-daily-cards .management-table tfoot tr {
+    display: block;
+    margin: 14px 0 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--gold);
     border-radius: 10px;
     background: #fff;
   }
