@@ -113,10 +113,19 @@ export function DailyClosing() {
                   render: (r: Record<string, unknown>) => {
                     const value = String(r[c.key] ?? "—");
                     // Keep the sign on the left of the number inside RTL text.
-                    return c.key === "label" ? (
-                      value
-                    ) : (
-                      <bdi dir="ltr">{value}</bdi>
+                    if (c.key === "label") return value;
+                    const emphasis =
+                      c.key === "expected"
+                        ? "closing-expected"
+                        : c.key === "counted"
+                          ? "closing-check"
+                          : c.key === "difference"
+                            ? `closing-check${value.startsWith("-") ? " negative" : ""}`
+                            : "";
+                    return (
+                      <bdi dir="ltr" className={emphasis || undefined}>
+                        {value}
+                      </bdi>
                     );
                   },
                 }))}

@@ -118,6 +118,21 @@
   padding-inline: 8px;
 }
 
+/* Daily closing: the drawer total leads, the counted cash and difference read as the check */
+.closing-expected {
+  font-weight: 800;
+  color: var(--gold);
+}
+.closing-check {
+  font-weight: 700;
+}
+/* A drawer shortage must read as red at a glance, brighter than the softer
+   negative tone used elsewhere for ordinary figures */
+.closing-check.negative {
+  font-weight: 800;
+  color: #c62828;
+}
+
 /* Period total under a report table */
 .management-total-row td {
   font-weight: 700;

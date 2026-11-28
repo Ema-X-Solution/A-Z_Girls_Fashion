@@ -412,6 +412,7 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
         await ui(page.getByText("إجمالي الفترة", { exact: true })).toBeVisible();
         await ui(page.getByText("470.00").first()).toBeVisible();
         await ui(page.getByText("460.00").first()).toBeVisible();
+        await page.waitForTimeout(600);
         await page.screenshot({
           path: `test-results/daily-closing/01-${name}.png`,
           fullPage: true,

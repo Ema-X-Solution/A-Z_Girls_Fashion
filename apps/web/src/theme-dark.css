@@ -819,3 +819,7 @@
     border-bottom-color: var(--az-border);
   }
 }
+
+[data-theme="dark"] .closing-check.negative {
+  color: #ff5a4d;
+}
