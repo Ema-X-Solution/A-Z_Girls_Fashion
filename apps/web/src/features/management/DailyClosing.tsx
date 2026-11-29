@@ -97,10 +97,11 @@ export function DailyClosing() {
         <h2>{query.data?.title ?? "تقفيلة اليوم"}</h2>
         <p className="management-note">
           {from} — {to} • {query.data?.total ?? 0} يوم. صافي المبيعات شامل
-          الضريبة وبعد خصم المرتجعات. المتوقع في الدرج = النقد الافتتاحي +
-          التحصيل النقدي − المصروفات النقدية − مدفوعات الموردين النقدية ± حركات
-          الكاش، فمبيعات البطاقة والمحفظة مش بتدخل الدرج. المعدود والفرق بيتسجلوا
-          وقت قفل وردية اليوم.
+          الضريبة وبعد خصم المرتجعات، وصافي اليوم = صافي المبيعات − المصروفات
+          المعتمدة (نقدي وبطاقة). مجموعة الدرج منفصلة وبتتحسب من حركات الكاش بس:
+          المتوقع في الدرج = النقد الافتتاحي + التحصيل النقدي − المصروفات النقدية
+          − مدفوعات الموردين النقدية ± حركات الكاش، فمبيعات البطاقة والمحفظة مش
+          بتدخل الدرج. المعدود والفرق بيتسجلوا وقت قفل وردية اليوم.
         </p>
         <PageState query={query} />
         {valid && (
@@ -114,13 +115,14 @@ export function DailyClosing() {
                     const value = String(r[c.key] ?? "—");
                     // Keep the sign on the left of the number inside RTL text.
                     if (c.key === "label") return value;
+                    const negative = value.startsWith("-") ? " negative" : "";
                     const emphasis =
-                      c.key === "expected"
-                        ? "closing-expected"
+                      c.key === "dayNet" || c.key === "expected"
+                        ? `closing-lead${negative}`
                         : c.key === "counted"
                           ? "closing-check"
                           : c.key === "difference"
-                            ? `closing-check${value.startsWith("-") ? " negative" : ""}`
+                            ? `closing-check${negative}`
                             : "";
                     return (
                       <bdi dir="ltr" className={emphasis || undefined}>

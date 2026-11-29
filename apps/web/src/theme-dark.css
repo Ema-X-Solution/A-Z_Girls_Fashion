@@ -820,6 +820,7 @@
   }
 }
 
+[data-theme="dark"] .closing-lead.negative,
 [data-theme="dark"] .closing-check.negative {
   color: #ff5a4d;
 }

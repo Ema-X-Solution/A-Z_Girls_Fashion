@@ -210,6 +210,15 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
       description: "مصروف تقفيلة",
     });
     expect(expense.status).toBe(201);
+    // A card expense counts against the day's net but never leaves the drawer.
+    const cardExpense = await send(owner, "/expenses", {
+      shiftId: shift.id,
+      category: "أخرى",
+      amount: "40",
+      method: "CARD",
+      description: "مصروف بطاقة",
+    });
+    expect(cardExpense.status).toBe(201);
     const closed = await send(owner, `/shifts/${shift.id}/close`, {
       countedCash: "460",
     });
@@ -276,7 +285,7 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
       to: new Date(Date.now() + 3600000).toISOString(),
     });
 
-  it("reports one row per day with the day's figures, drawer total, count and difference", async () => {
+  it("reports one row per day with the day's figures, day net, drawer total, count and difference", async () => {
     const r = await owner.agent.get(
       `/api/reports/detail/daily-closing?${range()}`,
     );
@@ -292,7 +301,8 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
       netSales: "200.00",
       returns: "90.00",
       discounts: "10.00",
-      cashExpenses: "30.00",
+      expenses: "70.00",
+      dayNet: "130.00",
       opening: "500.00",
       expected: "470.00",
       counted: "460.00",
@@ -302,7 +312,8 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
       netSales: "50.00",
       returns: "0.00",
       discounts: "0.00",
-      cashExpenses: "20.00",
+      expenses: "20.00",
+      dayNet: "30.00",
       opening: "300.00",
       expected: "350.00",
       counted: "345.00",
@@ -312,7 +323,8 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
       netSales: "250.00",
       returns: "90.00",
       discounts: "10.00",
-      cashExpenses: "50.00",
+      expenses: "90.00",
+      dayNet: "160.00",
       opening: "800.00",
       expected: "820.00",
       counted: "805.00",
@@ -368,7 +380,9 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
     expect(labels).toContain("إجمالي الفترة");
     const totalRow = sheet.getRow(sheet.rowCount);
     expect(totalRow.getCell(1).value).toBe("إجمالي الفترة");
-    expect(String(totalRow.getCell(7).value)).toBe("820");
+    // صافي اليوم sits before the drawer group, so the drawer total moved right.
+    expect(String(totalRow.getCell(6).value)).toBe("160");
+    expect(String(totalRow.getCell(8).value)).toBe("820");
     const pdf = await owner.agent.get(
       `/api/reports/detail/daily-closing?${range()}&format=pdf`,
     );

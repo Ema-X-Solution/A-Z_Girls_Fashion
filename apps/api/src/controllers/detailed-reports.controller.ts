@@ -288,7 +288,7 @@ function queryFor(
    FROM "SaleReturn" r JOIN "Sale" s ON s.id=r."saleId" WHERE r."createdAt">=${from} AND r."createdAt"<=${to} ${scope} GROUP BY 1
   ), expense_days AS (
    SELECT ${day(Prisma.sql`e.date`)} dt,SUM(e.amount) spent
-   FROM "Expense" e WHERE e.date>=${from} AND e.date<=${to} AND e.method='CASH' AND e.status='APPROVED' GROUP BY 1
+   FROM "Expense" e WHERE e.date>=${from} AND e.date<=${to} AND e.status='APPROVED' GROUP BY 1
   ), shift_days AS (
    SELECT ${day(Prisma.sql`s."openedAt"`)} dt,SUM(s."openingCash") opening,
     SUM(s."countedCash") FILTER (WHERE s."closedAt" IS NOT NULL) counted,
@@ -304,7 +304,8 @@ function queryFor(
    ROUND(COALESCE(sd.sales,0)-COALESCE(rd.returned,0),2)::text "netSales",
    ROUND(COALESCE(rd.returned,0),2)::text returns,
    ROUND(COALESCE(sd.discount,0),2)::text discounts,
-   ROUND(COALESCE(ed.spent,0),2)::text "cashExpenses",
+   ROUND(COALESCE(ed.spent,0),2)::text expenses,
+   ROUND(COALESCE(sd.sales,0)-COALESCE(rd.returned,0)-COALESCE(ed.spent,0),2)::text "dayNet",
    ROUND(COALESCE(sh.opening,0),2)::text opening,
    ROUND(COALESCE(sh.opening,0)+COALESCE(cd.moved,0),2)::text expected,
    ROUND(sh.counted,2)::text counted,
@@ -322,7 +323,10 @@ function queryFor(
         "returns:المرتجعات",
         "discounts:الخصومات",
         ...(user.permissions.includes("expenses.view")
-          ? ["cashExpenses:المصروفات النقدية"]
+          ? [
+              "expenses:المصروفات",
+              "dayNet:صافي اليوم (شامل الضريبة)",
+            ]
           : []),
         "opening:النقد الافتتاحي",
         "expected:المتوقع في الدرج",
@@ -549,7 +553,7 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
         "expected",
         "counted",
         "difference",
-        "cashExpenses",
+        "dayNet",
         "grossSales",
         "discounts",
         "returns",
