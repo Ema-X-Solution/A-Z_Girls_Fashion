@@ -11,4 +11,10 @@ reports.get(
   controllers.handleGetDashboard,
 );
 
+reports.get(
+  "/today-sales",
+  can("sales.today"),
+  controllers.handleGetTodaySales,
+);
+
 reports.get("/sales/export", can("reports.sales"), controllers.handleGetSalesExport);

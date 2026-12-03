@@ -80,6 +80,7 @@ const COUNT = {
 
 const BASE_PERMISSIONS = [
   "dashboard.view",
+  "sales.today",
   "quick_access.view",
   "inventory.view",
   "inventory.count",
@@ -120,10 +121,8 @@ async function open(
     else if (request.pathname === "/api/inventory/stock-counts") {
       data = [COUNT];
       extra = { total: 1, page: 1, pageSize: 25, hasNext: false };
-    } else if (request.pathname === "/api/reports/dashboard") {
-      todayHits.push(
-        `${request.searchParams.get("from")}|${request.searchParams.get("to")}`,
-      );
+    } else if (request.pathname === "/api/reports/today-sales") {
+      todayHits.push(request.pathname);
       data = { totalSalesWithTax: "3032.00", orders: 3, returns: "0" };
     }
     await route.fulfill({ json: { data, ...extra } });
@@ -171,10 +170,7 @@ describe("stock count modal and quick-access today card", () => {
       await owner.page.goto(`${url}/quick-access`);
       await ui(owner.page.getByTestId("today-sales")).toContainText("3,032.00");
       await ui(owner.page.getByTestId("today-sales")).toContainText("اليوم");
-      // 22:30 Cairo on 2026-12-02 -> that Cairo day, in UTC.
-      expect(hits.at(-1)).toBe(
-        "2026-12-01T22:00:00.000Z|2026-12-02T21:59:59.999Z",
-      );
+      expect(hits.at(-1)).toBe("/api/reports/today-sales");
       await owner.page.screenshot({
         path: "test-results/stocktake/quick-access-desktop.png",
       });
@@ -205,13 +201,34 @@ describe("stock count modal and quick-access today card", () => {
         1440,
         ["WAREHOUSE"],
         hits,
-        BASE_PERMISSIONS.filter((p) => p !== "dashboard.view"),
+        BASE_PERMISSIONS.filter((p) => p !== "sales.today"),
       );
       try {
         await other.page.goto(`${url}/quick-access`);
         await ui(other.page.getByTestId("today-sales")).toHaveCount(0);
       } finally {
         await other.context.close();
+      }
+      // Arabic cashier role with dashboard.view but without sales.today.
+      const without = await open(
+        1440,
+        ["كاشير"],
+        hits,
+        BASE_PERMISSIONS.filter((p) => p !== "sales.today"),
+      );
+      try {
+        const before = hits.length;
+        await without.page.goto(`${url}/quick-access`);
+        await ui(
+          without.page.getByRole("heading", { name: "الوصول السريع" }),
+        ).toBeVisible();
+        await ui(without.page.getByTestId("today-sales")).toHaveCount(0);
+        expect(hits.length).toBe(before);
+        await without.page.screenshot({
+          path: "test-results/stocktake/quick-access-cashier-without.png",
+        });
+      } finally {
+        await without.context.close();
       }
     } finally {
       await cashier.context.close();

@@ -9,6 +9,7 @@ export {
 export { defaultReturnPolicy } from "./receipt-settings.js";
 export const permissions = [
   "dashboard.view",
+  "sales.today",
   "quick_access.view",
   "pos.access",
   "sales.create",
