@@ -1718,6 +1718,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     }
   });
   it("exchange of a jacket for a skirt counts once in every sales figure and links the invoices", async () => {
+    await resetFixtureQuota();
     const shift = await drawerShift(),
       category = await db.category.findFirstOrThrow();
     const product = await send(manager, "/products", {
@@ -1869,8 +1870,10 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     const exported = rowFor(String(sale.body.data.number));
     expect(exported[header.indexOf("المرتجع")]).toBe("948.00");
     expect(exported[header.indexOf("الصافي بعد المرتجع")]).toBe("1028.00");
+    await resetFixtureQuota();
   });
   it("browser shows returned, net and exchange links on the invoices page", async () => {
+    await resetFixtureQuota();
     const original = await db.sale.findFirstOrThrow({
       where: { items: { some: { sku: "NETX-JACKET" } } },
       orderBy: { createdAt: "asc" },
@@ -1949,6 +1952,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       http.close();
       if (previousOrigin === undefined) delete process.env.APP_ORIGIN;
       else process.env.APP_ORIGIN = previousOrigin;
+      await resetFixtureQuota();
     }
   });
   it("net exchanges settle 200 to 210 with only 10 tender and expose a receipt", async () => {
