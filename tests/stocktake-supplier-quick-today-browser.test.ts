@@ -78,7 +78,20 @@ const COUNT = {
   ],
 };
 
-async function open(width: number, roles: string[], todayHits: string[]) {
+const BASE_PERMISSIONS = [
+  "dashboard.view",
+  "quick_access.view",
+  "inventory.view",
+  "inventory.count",
+  "inventory.adjust",
+];
+
+async function open(
+  width: number,
+  roles: string[],
+  todayHits: string[],
+  permissions: string[] = BASE_PERMISSIONS,
+) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
   });
@@ -94,13 +107,7 @@ async function open(width: number, roles: string[], todayHits: string[]) {
         name: "TEST",
         email: "t@example.test",
         roles,
-        permissions: [
-          "dashboard.view",
-          "quick_access.view",
-          "inventory.view",
-          "inventory.count",
-          "inventory.adjust",
-        ],
+        permissions,
         csrf: "x",
         discountLimit: "0",
       };
@@ -181,7 +188,7 @@ describe("stock count modal and quick-access today card", () => {
     } finally {
       await manager.context.close();
     }
-    const cashier = await open(1440, ["CASHIER"], hits);
+    const cashier = await open(1440, ["كاشير"], hits);
     try {
       await cashier.page.goto(`${url}/quick-access`);
       await ui(
@@ -194,7 +201,12 @@ describe("stock count modal and quick-access today card", () => {
       await cashier.page.screenshot({
         path: "test-results/stocktake/quick-access-cashier.png",
       });
-      const other = await open(1440, ["WAREHOUSE"], hits);
+      const other = await open(
+        1440,
+        ["WAREHOUSE"],
+        hits,
+        BASE_PERMISSIONS.filter((p) => p !== "dashboard.view"),
+      );
       try {
         await other.page.goto(`${url}/quick-access`);
         await ui(other.page.getByTestId("today-sales")).toHaveCount(0);
