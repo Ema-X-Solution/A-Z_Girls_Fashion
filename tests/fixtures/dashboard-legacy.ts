@@ -173,6 +173,12 @@ export async function legacyDashboardData(
     totalSalesWithTax: round(totalSalesWithTax).toFixed(2),
     discounts: discounts.toFixed(2),
     returns: refunds.toFixed(2),
+    externalRefund: returned
+      .reduce((s, v) => s.plus(v.refundAmount), D(0))
+      .toFixed(2),
+    exchangeCredit: returned
+      .reduce((s, v) => s.plus(v.creditAmount), D(0))
+      .toFixed(2),
     netSales: round(netSales).toFixed(2),
     tax: round(tax.minus(taxReturned)).toFixed(2),
     orders: sales.length,

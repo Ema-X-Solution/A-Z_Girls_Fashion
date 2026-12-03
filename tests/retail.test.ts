@@ -1754,6 +1754,8 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       ).data as Record<string, string>[];
       return {
         card: num(dash.totalSalesWithTax),
+        externalRefund: num(dash.externalRefund),
+        exchangeCredit: num(dash.exchangeCredit),
         daily: dash.daily.reduce((s: number, d: any) => s + num(d.sales), 0),
         bank: num(payments.find((p) => p.label === "تحويل بنكي")?.amount),
         credit: payments.filter((p) => p.label.includes("EXCHANGE")).length,
@@ -1808,6 +1810,9 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     // 1976 sold - 948 returned + 824 new = 1852 net, counted once everywhere.
     expect(after.card - before.card).toBe(1852);
     expect(after.daily - before.daily).toBe(1852);
+    // Dashboard period summary splits the return: 124 paid out, 824 credit.
+    expect(after.externalRefund - before.externalRefund).toBe(124);
+    expect(after.exchangeCredit - before.exchangeCredit).toBe(824);
     // Money kept: 1976 transfer - 124 refunded; exchange credit is not cash.
     expect(after.bank - before.bank).toBe(1852);
     expect(after.creditSum - before.creditSum).toBe(0);

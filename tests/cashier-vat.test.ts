@@ -37,6 +37,8 @@ describe("cashier VAT totals", () => {
             total: D(342),
             orders: 2,
             refunds: D(171),
+            externalRefund: D(0),
+            exchangeCredit: D(0),
             returnCount: 2,
             taxReturned: D(21),
             soldCost: D(0),
