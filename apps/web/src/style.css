@@ -2627,3 +2627,24 @@ input[role="switch"].switch:focus-visible {
   white-space: nowrap;
   color: var(--az-muted);
 }
+
+.sale-net-summary {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, rgba(212, 175, 55, 0.35));
+  border-radius: 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.sale-net-summary .link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { Plus, Search, Printer, ArrowRightLeft, RotateCcw, Eye } from "lucide-react";
 import { ReceiptView } from "../receipts/ReceiptView";
 import { ExchangeDialog } from "../pos/ExchangeDialog";
-import { post } from "../../api";
+import { api, post } from "../../api";
 import { ar, formatDate, formatMoney as fm, statuses } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
@@ -14,6 +14,62 @@ import { useAction } from "../../app/notifications";
 import { useData, useAllowed } from "../../hooks/useData";
 import { ErrorState, Modal, Field, Header, Badge, Table } from "../../components/application/Primitives";
 import { type Row } from "../../app/types";
+
+const label = (r: Row) => r.receiptNumber ?? `#${r.number}`;
+
+function NetSummary({
+  sale,
+  open,
+}: {
+  sale: Row;
+  open?: (ref: Row) => void;
+}) {
+  const returned = Number(sale.returnedTotal ?? 0),
+    to: Row[] = sale.exchangedTo ?? [],
+    from: Row | null = sale.exchangedFrom ?? null;
+  if (!returned && !to.length && !from) return null;
+  const link = (ref: Row) =>
+    open ? (
+      <button
+        type="button"
+        className="link-button"
+        onClick={() => open(ref)}
+      >
+        {label(ref)}
+      </button>
+    ) : (
+      <strong>{label(ref)}</strong>
+    );
+  return (
+    <div className="sale-net-summary" data-testid="sale-net-summary">
+      {returned > 0 && (
+        <div>
+          <span>إجمالي الفاتورة: {fm(sale.total)}</span>
+          {" • "}
+          <span>المرتجع: −{fm(sale.returnedTotal)}</span>
+          {" • "}
+          <strong>الصافي بعد المرتجع: {fm(sale.netTotal)}</strong>
+        </div>
+      )}
+      {to.length > 0 && (
+        <div>
+          تم استبدال أصناف منها بفاتورة:{" "}
+          {to.map((ref, i) => (
+            <span key={ref.id}>
+              {i > 0 && "، "}
+              {link(ref)}
+            </span>
+          ))}
+        </div>
+      )}
+      {from && (
+        <div>
+          فاتورة استبدال، مدفوعة برصيد المرتجع من الفاتورة: {link(from)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Sales() {
   const [exchangeSale, setExchangeSale] = useState<Row | null>(null),
@@ -93,7 +149,36 @@ export function Sales() {
                 { label: "الكاشير", render: (r) => r.user.name },
                 {
                   label: ar.total,
-                  render: (r) => <strong>{fm(r.total)}</strong>,
+                  render: (r) => (
+                    <div>
+                      <strong>{fm(r.total)}</strong>
+                      {Number(r.returnedTotal) > 0 && (
+                        <div
+                          className="muted-text"
+                          style={{ fontSize: "0.78rem", lineHeight: 1.4 }}
+                          data-testid="sale-row-net"
+                        >
+                          مرتجع −{fm(r.returnedTotal)} • الصافي {fm(r.netTotal)}
+                        </div>
+                      )}
+                      {r.exchangedFrom && (
+                        <div
+                          className="muted-text"
+                          style={{ fontSize: "0.78rem", lineHeight: 1.4 }}
+                        >
+                          استبدال من {label(r.exchangedFrom)}
+                        </div>
+                      )}
+                      {r.exchangedTo?.length > 0 && (
+                        <div
+                          className="muted-text"
+                          style={{ fontSize: "0.78rem", lineHeight: 1.4 }}
+                        >
+                          استبدال بـ {r.exchangedTo.map(label).join("، ")}
+                        </div>
+                      )}
+                    </div>
+                  ),
                 },
                 {
                   label: "الدفع",
@@ -274,6 +359,13 @@ export function Sales() {
             </>
           ) : (
             <>
+              <NetSummary
+                sale={selected}
+                open={async (ref) => {
+                  const res = await api(`/sales/${ref.id}`);
+                  setSelected(res.data);
+                }}
+              />
               <ReceiptView
                 sale={selected}
                 autoPrint={printOnOpen}

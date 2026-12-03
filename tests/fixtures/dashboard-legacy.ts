@@ -150,6 +150,18 @@ export async function legacyDashboardData(
         .toFixed(2),
     };
   }
+  // The daily series is net of returns, dated by the return, like the sales card.
+  for (const r of returned) {
+    const date = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+    }).format(r.createdAt);
+    daily[date] = {
+      date,
+      sales: D(daily[date]?.sales ?? 0)
+        .minus(r.total)
+        .toFixed(2),
+    };
+  }
   const result: any = {
     grossSales: gross.toFixed(2),
     receiptGrossSales: sales

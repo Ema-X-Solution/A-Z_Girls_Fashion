@@ -26,7 +26,7 @@ export async function dashboardData(
       ${all ? Prisma.empty : Prisma.sql`AND s."userId" = ${user.id}::uuid`}
   `;
   const returnsInPeriod = Prisma.sql`
-    SELECT r.id, r.total FROM "SaleReturn" r
+    SELECT r.id, r.total, r."createdAt" FROM "SaleReturn" r
     JOIN "Sale" s ON s.id = r."saleId"
     WHERE r."createdAt" >= ${from.toISOString()}::timestamp AND r."createdAt" <= ${to.toISOString()}::timestamp
       ${all ? Prisma.empty : Prisma.sql`AND s."userId" = ${user.id}::uuid`}
@@ -72,11 +72,16 @@ export async function dashboardData(
   const daily = await tx.$queryRaw<
     { date: string; sales: string }[]
   >(Prisma.sql`
-    WITH sales AS (${salesInPeriod})
+    WITH sales AS (${salesInPeriod}), returns AS (${returnsInPeriod}),
+    movements AS (
+      SELECT "createdAt", total FROM sales
+      UNION ALL
+      SELECT "createdAt", -total FROM returns
+    )
     SELECT TO_CHAR("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo',
       'YYYY-MM-DD') AS date,
       SUM(total)::numeric(30,2)::text AS sales
-    FROM sales GROUP BY 1 ORDER BY 1
+    FROM movements GROUP BY 1 ORDER BY 1
   `);
   type Cashier = {
     id: string;
@@ -306,14 +311,27 @@ export const handleGetSalesExport: RequestHandler = async (req, res, next) => {
       { header: "الفاتورة", key: "number", width: 18 },
       { header: "التاريخ", key: "date", width: 28 },
       { header: "الإجمالي", key: "total", width: 20 },
+      { header: "المرتجع", key: "returned", width: 20 },
+      { header: "الصافي بعد المرتجع", key: "net", width: 22 },
       { header: "الخصم", key: "discount", width: 20 },
       { header: "الحالة", key: "status", width: 24 },
     ];
+    const returnedBySale = new Map(
+      (
+        await db.saleReturn.groupBy({
+          by: ["saleId"],
+          where: { saleId: { in: rows.map((r) => r.id) } },
+          _sum: { total: true },
+        })
+      ).map((r) => [r.saleId, r._sum.total ?? D(0)]),
+    );
     rows.forEach((s) =>
       sheet.addRow({
         number: s.number.toString(),
         date: s.createdAt.toISOString(),
         total: s.total.toFixed(2),
+        returned: (returnedBySale.get(s.id) ?? D(0)).toFixed(2),
+        net: s.total.minus(returnedBySale.get(s.id) ?? D(0)).toFixed(2),
         discount: s.discount.toFixed(2),
         status: s.status,
       }),
