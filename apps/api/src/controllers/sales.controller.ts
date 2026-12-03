@@ -14,6 +14,68 @@ import {
   returnSchema,
 } from "../services/operations.js";
 import { route, uuid, page, hasCosts } from "../utils/http.js";
+import { D } from "../utils/money.js";
+
+type SaleRef = { id: string; number: string; receiptNumber: string | null };
+
+// Display-only figures for an invoice: what was returned from it, what is left
+// after returns, and the exchange invoice(s) it is linked to. Sale.total itself
+// is never changed.
+async function netInfo(sales: { id: string; total: Prisma.Decimal }[]) {
+  const ids = sales.map((s) => s.id);
+  const [returned, exchanges] = await Promise.all([
+    db.saleReturn.groupBy({
+      by: ["saleId"],
+      where: { saleId: { in: ids } },
+      _sum: { total: true },
+    }),
+    db.exchange.findMany({
+      where: {
+        OR: [{ originalSaleId: { in: ids } }, { replacementSaleId: { in: ids } }],
+      },
+      select: { originalSaleId: true, replacementSaleId: true },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  const linkedIds = [
+    ...new Set(exchanges.flatMap((e) => [e.originalSaleId, e.replacementSaleId])),
+  ];
+  const refs = new Map<string, SaleRef>(
+    (
+      await db.sale.findMany({
+        where: { id: { in: linkedIds } },
+        select: { id: true, number: true, receiptNumber: true },
+      })
+    ).map((r) => [
+      r.id,
+      { id: r.id, number: r.number.toString(), receiptNumber: r.receiptNumber },
+    ]),
+  );
+  const returnedBySale = new Map(
+    returned.map((r) => [r.saleId, r._sum.total ?? D(0)]),
+  );
+  return new Map(
+    sales.map((s) => {
+      const back = returnedBySale.get(s.id) ?? D(0);
+      return [
+        s.id,
+        {
+          returnedTotal: back.toFixed(2),
+          netTotal: s.total.minus(back).toFixed(2),
+          exchangedTo: exchanges
+            .filter((e) => e.originalSaleId === s.id)
+            .map((e) => refs.get(e.replacementSaleId))
+            .filter(Boolean),
+          exchangedFrom:
+            exchanges
+              .filter((e) => e.replacementSaleId === s.id)
+              .map((e) => refs.get(e.originalSaleId))
+              .find(Boolean) ?? null,
+        },
+      ] as const;
+    }),
+  );
+}
 
 export const handlePostSales: RequestHandler = route(async (req, res) => {
   const input = checkoutSchema.parse(req.body);
@@ -88,10 +150,11 @@ export const handleGetSales: RequestHandler = route(async (req, res) => {
     }),
     db.sale.count({ where }),
   ]);
+  const info = await netInfo(data);
   res.json(
     listResult(
       req.query,
-      data.map((s) => safeSale(s, hasCosts(req))),
+      data.map((s) => ({ ...safeSale(s, hasCosts(req)), ...info.get(s.id) })),
       total,
     ),
   );
@@ -117,7 +180,10 @@ export const handleGetSalesById: RequestHandler = route(async (req, res) => {
     "Access denied",
     403,
   );
-  const out = safeSale(s, hasCosts(req));
+  const out = {
+    ...safeSale(s, hasCosts(req)),
+    ...(await netInfo([s])).get(s.id),
+  };
   if (!hasCosts(req))
     for (const r of out.returns) for (const i of r.items) delete i.cost;
   res.json({ data: out });

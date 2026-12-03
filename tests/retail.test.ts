@@ -1717,6 +1717,244 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       );
     }
   });
+  it("exchange of a jacket for a skirt counts once in every sales figure and links the invoices", async () => {
+    await resetFixtureQuota();
+    const shift = await drawerShift(),
+      category = await db.category.findFirstOrThrow();
+    const product = await send(manager, "/products", {
+      nameAr: "استبدال صافي",
+      sku: "NETX",
+      categoryId: category.id,
+      variants: [
+        { sku: "NETX-JACKET", price: "948" },
+        { sku: "NETX-TOP", price: "500" },
+        { sku: "NETX-DRESS", price: "528" },
+        { sku: "NETX-SKIRT", price: "824" },
+      ],
+    });
+    expect(product.status).toBe(201);
+    const V = product.body.data.variants as any[];
+    for (const v of V)
+      await send(manager, "/inventory/adjustments", {
+        variantId: v.id,
+        locationId: location.id,
+        quantity: 5,
+        reason: "net exchange stock",
+        cost: "100",
+      });
+    const from = new Date(Date.now() - 86400000).toISOString(),
+      to = new Date(Date.now() + 86400000).toISOString(),
+      get = async (path: string, query: Record<string, string> = {}) =>
+        (await manager.agent.get(`/api${path}`).query(query)).body;
+    const num = (v: unknown) => Number(v ?? 0);
+    const snapshot = async () => {
+      const dash = (await get("/reports/dashboard", { from, to })).data;
+      const payments = (
+        await get("/reports/detail/payments", { from, to })
+      ).data as Record<string, string>[];
+      return {
+        card: num(dash.totalSalesWithTax),
+        daily: dash.daily.reduce((s: number, d: any) => s + num(d.sales), 0),
+        bank: num(payments.find((p) => p.label === "تحويل بنكي")?.amount),
+        credit: payments.filter((p) => p.label.includes("EXCHANGE")).length,
+        creditSum: num(
+          payments.find((p) => p.label === "EXCHANGE_CREDIT")?.amount,
+        ),
+      };
+    };
+    const before = await snapshot();
+    const sale = await send(manager, "/sales", {
+      shiftId: shift.id,
+      cashierId: cashier.user.id,
+      items: ["NETX-JACKET", "NETX-TOP", "NETX-DRESS"].map((k) => ({
+        variantId: V.find((v) => v.sku === k).id,
+        quantity: 1,
+      })),
+      payments: [{ method: "BANK", amount: "1976" }],
+    });
+    expect(sale.status).toBe(201);
+    const exchange = await send(
+      manager,
+      `/sales/${sale.body.data.id}/exchanges/net`,
+      {
+        returned: {
+          shiftId: shift.id,
+          reason: "jacket for skirt",
+          method: "BANK",
+          items: [
+            {
+              saleItemId: sale.body.data.items.find(
+                (i: any) => i.sku === "NETX-JACKET",
+              ).id,
+              quantity: 1,
+              sellable: true,
+            },
+          ],
+        },
+        replacement: {
+          shiftId: shift.id,
+          cashierId: cashier.user.id,
+          items: [
+            { variantId: V.find((v) => v.sku === "NETX-SKIRT").id, quantity: 1 },
+          ],
+          payments: [],
+        },
+      },
+    );
+    expect(exchange.status).toBe(201);
+    expect(exchange.body.data.returned.refundAmount).toBe("124");
+    const replacementId = exchange.body.data.replacement.id;
+    const after = await snapshot();
+    // 1976 sold - 948 returned + 824 new = 1852 net, counted once everywhere.
+    expect(after.card - before.card).toBe(1852);
+    expect(after.daily - before.daily).toBe(1852);
+    // Money kept: 1976 transfer - 124 refunded; exchange credit is not cash.
+    expect(after.bank - before.bank).toBe(1852);
+    expect(after.creditSum - before.creditSum).toBe(0);
+    expect(after.credit).toBe(0);
+    // Invoice list and detail: totals stay, net and links are added.
+    const list = (await get("/sales", { number: String(sale.body.data.number) }))
+      .data;
+    const old = list.find((s: any) => s.id === sale.body.data.id);
+    expect(old.total).toBe("1976");
+    expect(old.returnedTotal).toBe("948.00");
+    expect(old.netTotal).toBe("1028.00");
+    expect(old.exchangedTo.map((r: any) => r.id)).toEqual([replacementId]);
+    const replacement = (await get(`/sales/${replacementId}`)).data;
+    expect(replacement.total).toBe("824");
+    expect(replacement.returnedTotal).toBe("0.00");
+    expect(replacement.netTotal).toBe("824.00");
+    expect(replacement.exchangedFrom.id).toBe(sale.body.data.id);
+    const detail = (await get(`/sales/${sale.body.data.id}`)).data;
+    expect(detail.netTotal).toBe("1028.00");
+    // Cashier invoices report carries returned and net columns.
+    const invoices = (
+      await get("/reports/detail/cashier-invoices", {
+        from,
+        to,
+        cashierId: cashier.user.id,
+      })
+    ).data as Record<string, string>[];
+    const oldRow = invoices.find((r) => r.label === old.receiptNumber)!;
+    expect(oldRow.returned).toBe("948.00");
+    expect(oldRow.netAfterReturns).toBe("1028.00");
+    const newRow = invoices.find((r) => r.label === replacement.receiptNumber)!;
+    expect(newRow.returned).toBe("0.00");
+    expect(newRow.netAfterReturns).toBe("824.00");
+    // Sales Excel export has the same two columns.
+    const xl = await manager.agent
+      .get("/api/reports/sales/export")
+      .query({ from, to })
+      .buffer(true)
+      .parse((res: any, cb: any) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(xl.status).toBe(200);
+    const { default: ExcelJS } = await import("exceljs");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(xl.body as any);
+    const sheet = book.worksheets[0]!;
+    const header = (sheet.getRow(1).values as any[]).slice(1);
+    expect(header).toContain("المرتجع");
+    expect(header).toContain("الصافي بعد المرتجع");
+    const rowFor = (n: string) => {
+      let found: any[] | undefined;
+      sheet.eachRow((row) => {
+        if (String(row.getCell(1).value) === n)
+          found = (row.values as any[]).slice(1);
+      });
+      return found!;
+    };
+    const exported = rowFor(String(sale.body.data.number));
+    expect(exported[header.indexOf("المرتجع")]).toBe("948.00");
+    expect(exported[header.indexOf("الصافي بعد المرتجع")]).toBe("1028.00");
+    await resetFixtureQuota();
+  });
+  it("browser shows returned, net and exchange links on the invoices page", async () => {
+    await resetFixtureQuota();
+    const original = await db.sale.findFirstOrThrow({
+      where: { items: { some: { sku: "NETX-JACKET" } } },
+      orderBy: { createdAt: "asc" },
+    });
+    const link = await db.exchange.findFirstOrThrow({
+      where: { originalSaleId: original.id },
+      include: { replacement: true },
+    });
+    const http = app.listen(0, "127.0.0.1");
+    await new Promise<void>((r) => http.once("listening", r));
+    const web = await preview({
+      root: resolve("apps/web"),
+      preview: {
+        host: "127.0.0.1",
+        port: await availablePort(),
+        strictPort: true,
+        proxy: {
+          "/api": `http://127.0.0.1:${(http.address() as { port: number }).port}`,
+        },
+      },
+    });
+    const url = `http://127.0.0.1:${(web.httpServer.address() as { port: number }).port}`;
+    const previousOrigin = process.env.APP_ORIGIN;
+    process.env.APP_ORIGIN = url;
+    const browser = await chromium.launch({
+      channel: process.env.BROWSER_CHANNEL ?? "msedge",
+      headless: true,
+    });
+    try {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+      });
+      expect(
+        (
+          await context.request.post(url + "/api/auth/login", {
+            headers: { Origin: url },
+            data: { email: "owner@example.test", password },
+          })
+        ).status(),
+      ).toBe(200);
+      const page = await context.newPage();
+      await page.goto(url + "/sales");
+      await page
+        .getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...")
+        .fill(String(original.number));
+      const row = page.locator("tr", { hasText: original.receiptNumber! });
+      await browserExpect(row.getByTestId("sale-row-net")).toContainText(
+        "الصافي",
+      );
+      await browserExpect(row).toContainText(link.replacement.receiptNumber!);
+      await mkdir("test-results/exchange-net", { recursive: true });
+      await page.screenshot({
+        path: "test-results/exchange-net/01-list-desktop.png",
+        fullPage: true,
+      });
+      await row.getByRole("button", { name: "عرض الفاتورة" }).click();
+      await browserExpect(page.getByTestId("sale-net-summary")).toContainText(
+        "الصافي بعد المرتجع",
+      );
+      await page.screenshot({
+        path: "test-results/exchange-net/02-detail-desktop.png",
+      });
+      await page
+        .getByTestId("sale-net-summary")
+        .getByRole("button", { name: link.replacement.receiptNumber! })
+        .click();
+      await browserExpect(page.getByTestId("sale-net-summary")).toContainText(
+        original.receiptNumber!,
+      );
+      await page.screenshot({
+        path: "test-results/exchange-net/03-replacement-desktop.png",
+      });
+    } finally {
+      await browser.close();
+      await web.close();
+      http.close();
+      if (previousOrigin === undefined) delete process.env.APP_ORIGIN;
+      else process.env.APP_ORIGIN = previousOrigin;
+      await resetFixtureQuota();
+    }
+  });
   it("net exchanges settle 200 to 210 with only 10 tender and expose a receipt", async () => {
     const shift = await drawerShift(),
       category = await db.category.findFirstOrThrow();

@@ -119,7 +119,7 @@ function queryFor(
   if (kind === "cashier-invoices") {
     assert(cashierId, "CASHIER_REQUIRED", "اختر الكاشير أولاً", 400);
     return {
-      sql: Prisma.sql`SELECT s."receiptNumber" label,s."createdAt" date,u.name cashier,s.subtotal::text gross,s.discount::text discount,s."netBeforeTax"::text net,s.tax::text tax,s.total::text total FROM "Sale" s JOIN "User" u ON u.id=s."userId" WHERE s."createdAt">=${from} AND s."createdAt"<=${to} AND s."userId"=${cashierId}::uuid ${scope}`,
+      sql: Prisma.sql`SELECT s."receiptNumber" label,s."createdAt" date,u.name cashier,s.subtotal::text gross,s.discount::text discount,s."netBeforeTax"::text net,s.tax::text tax,s.total::text total,ROUND(COALESCE((SELECT SUM(r.total) FROM "SaleReturn" r WHERE r."saleId"=s.id),0),2)::text returned,ROUND(s.total-COALESCE((SELECT SUM(r.total) FROM "SaleReturn" r WHERE r."saleId"=s.id),0),2)::text "netAfterReturns" FROM "Sale" s JOIN "User" u ON u.id=s."userId" WHERE s."createdAt">=${from} AND s."createdAt"<=${to} AND s."userId"=${cashierId}::uuid ${scope}`,
       columns: columns(
         "label:رقم الفاتورة",
         "date:التاريخ والوقت",
@@ -129,6 +129,8 @@ function queryFor(
         "net:المبيعات بدون الضريبة",
         "tax:الضريبة",
         "total:شامل الضريبة",
+        "returned:المرتجع",
+        "netAfterReturns:الصافي بعد المرتجع",
       ),
     };
   }
@@ -172,11 +174,17 @@ function queryFor(
   }
   if (kind === "payments")
     return {
-      sql: Prisma.sql`SELECT method label,COUNT(*)::text count,ROUND(SUM(amount-CASE WHEN method='CASH' THEN change ELSE 0 END),2)::text amount FROM (SELECT p.method,s.id,s.change,SUM(p.amount) amount FROM "SalePayment" p JOIN "Sale" s ON s.id=p."saleId" WHERE s."createdAt">=${from} AND s."createdAt"<=${to} ${scope} GROUP BY p.method,s.id,s.change) payments GROUP BY method`,
+      // Real money only: invoice payments except internal exchange credit,
+      // minus refunds paid back in the period (by refund method).
+      sql: Prisma.sql`SELECT method label,SUM(cnt)::text count,ROUND(SUM(amount),2)::text amount FROM (
+   SELECT p.method,1 cnt,SUM(p.amount)-CASE WHEN p.method='CASH' THEN s.change ELSE 0 END amount FROM "SalePayment" p JOIN "Sale" s ON s.id=p."saleId" WHERE p.method<>'EXCHANGE_CREDIT' AND s."createdAt">=${from} AND s."createdAt"<=${to} ${scope} GROUP BY p.method,s.id,s.change
+   UNION ALL
+   SELECT r.method::text,0,-r."refundAmount" FROM "SaleReturn" r JOIN "Sale" s ON s.id=r."saleId" WHERE r."refundAmount">0 AND r.method<>'EXCHANGE_CREDIT' AND r."createdAt">=${from} AND r."createdAt"<=${to} ${scope}
+  ) payments GROUP BY method`,
       columns: columns(
         "label:طريقة الدفع",
         "count:عدد الفواتير",
-        "amount:تحصيل المبيعات بعد الباقي",
+        "amount:تحصيل المبيعات بعد الباقي والمرتجعات النقدية (بدون رصيد الاستبدال)",
       ),
     };
   if (kind === "returns")
@@ -194,7 +202,7 @@ function queryFor(
     };
   if (kind === "discounts")
     return {
-      sql: Prisma.sql`SELECT s."receiptNumber" label,s."createdAt" date,u.name cashier,s.subtotal::text gross,s.discount::text discount,s.total::text total FROM "Sale" s JOIN "User" u ON u.id=s."userId" WHERE s.discount>0 AND s."createdAt">=${from} AND s."createdAt"<=${to} ${scope}`,
+      sql: Prisma.sql`SELECT s."receiptNumber" label,s."createdAt" date,u.name cashier,s.subtotal::text gross,s.discount::text discount,s.total::text total,ROUND(COALESCE((SELECT SUM(r.total) FROM "SaleReturn" r WHERE r."saleId"=s.id),0),2)::text returned,ROUND(s.total-COALESCE((SELECT SUM(r.total) FROM "SaleReturn" r WHERE r."saleId"=s.id),0),2)::text "netAfterReturns" FROM "Sale" s JOIN "User" u ON u.id=s."userId" WHERE s.discount>0 AND s."createdAt">=${from} AND s."createdAt"<=${to} ${scope}`,
       columns: columns(
         "label:الفاتورة",
         "date:التاريخ",
@@ -202,6 +210,8 @@ function queryFor(
         "gross:قبل الخصم",
         "discount:إجمالي الخصومات",
         "total:المستحق",
+        "returned:المرتجع",
+        "netAfterReturns:الصافي بعد المرتجع",
       ),
     };
   if (kind === "purchases")
@@ -404,7 +414,7 @@ export const handleGetReportsDetailByKind: RequestHandler = async (req, res, nex
           if (kind === "gross-profit" || kind === "net-profit") {
             const d = await dashboardData(tx, actor(req), from, to);
             const cols = columns(
-              "grossSales:قبل الخصم",
+              "grossSales:قبل الخصم والمرتجعات",
               "discounts:الخصومات",
               "returns:المرتجعات شاملة الضريبة",
               "netSales:صافي المبيعات قبل الضريبة",
