@@ -157,7 +157,7 @@ describe("stock count modal and quick-access today card", () => {
     }
   });
 
-  it("shows today-only sales on quick access for owner and manager, not cashier", async () => {
+  it("shows today-only sales on quick access for owner, manager and cashier, not other roles", async () => {
     const hits: string[] = [];
     const owner = await open(1440, ["OWNER"], hits);
     try {
@@ -187,7 +187,20 @@ describe("stock count modal and quick-access today card", () => {
       await ui(
         cashier.page.getByRole("heading", { name: "الوصول السريع" }),
       ).toBeVisible();
-      await ui(cashier.page.getByTestId("today-sales")).toHaveCount(0);
+      await ui(cashier.page.getByTestId("today-sales")).toBeVisible();
+      await ui(cashier.page.getByTestId("today-sales")).toContainText(
+        "اليوم فقط",
+      );
+      await cashier.page.screenshot({
+        path: "test-results/stocktake/quick-access-cashier.png",
+      });
+      const other = await open(1440, ["WAREHOUSE"], hits);
+      try {
+        await other.page.goto(`${url}/quick-access`);
+        await ui(other.page.getByTestId("today-sales")).toHaveCount(0);
+      } finally {
+        await other.context.close();
+      }
     } finally {
       await cashier.context.close();
     }

@@ -13,7 +13,7 @@ import {
 } from "../dashboard/dashboard-period";
 
 // Today's sales including tax (net of today's returns), the same figure as the
-// overview card but fixed to the current Cairo day. Owner and manager only.
+// overview card but fixed to the current Cairo day. Owner, manager and cashier.
 function TodaySales() {
   const today = cairoCalendarDay(new Date());
   const interval = dashboardInterval({ from: today, to: today })!;
@@ -36,7 +36,9 @@ function TodaySales() {
 
 export function QuickAccess() {
   const user = useSession((s) => s.user)!;
-  const sees = user.roles.some((r) => r === "OWNER" || r === "MANAGER");
+  const sees = user.roles.some((r) =>
+    ["OWNER", "MANAGER", "CASHIER"].includes(r),
+  );
   const groups = [
     {
       title: "المبيعات ونقطة البيع (الكاشير)",
