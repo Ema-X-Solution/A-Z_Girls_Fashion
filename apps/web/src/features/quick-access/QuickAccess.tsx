@@ -1,7 +1,18 @@
 import { Link } from "react-router-dom";
 import {
-  ScanBarcode, Receipt, ShieldCheck, ShoppingBag, Printer, Boxes,
-  Truck, Plus, Users, Wallet, ChartNoAxesCombined, Settings, ArrowUpLeft,
+  ScanBarcode,
+  Receipt,
+  ShieldCheck,
+  ShoppingBag,
+  Printer,
+  Boxes,
+  Truck,
+  Plus,
+  Users,
+  Wallet,
+  ChartNoAxesCombined,
+  Settings,
+  ArrowUpLeft,
 } from "lucide-react";
 import { useSession } from "../../api";
 import { Header } from "../../components/application/Primitives";
@@ -36,9 +47,7 @@ function TodaySales() {
 
 export function QuickAccess() {
   const user = useSession((s) => s.user)!;
-  const sees = user.roles.some((r) =>
-    ["OWNER", "MANAGER", "CASHIER"].includes(r),
-  );
+  const sees = user.permissions.includes("dashboard.view");
   const groups = [
     {
       title: "المبيعات ونقطة البيع (الكاشير)",
@@ -293,8 +302,7 @@ export function QuickAccess() {
                       background: "var(--card-bg, #fff)",
                       textDecoration: "none",
                       color: "inherit",
-                      transition:
-                        "transform 0.15s ease, box-shadow 0.15s ease",
+                      transition: "transform 0.15s ease, box-shadow 0.15s ease",
                       boxShadow: "0 2px 6px rgba(0,0,0,0.03)",
                     }}
                   >
