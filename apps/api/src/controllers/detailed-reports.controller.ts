@@ -134,8 +134,57 @@ function queryFor(
       ),
     };
   }
+  if (kind === "daily") {
+    // Daily rows show the day's invoices at their original totals, then the
+    // day's returns split into goods value, external refund and exchange
+    // credit, and finally the net after returns. Other grouped reports keep
+    // the netted (sales minus returns) figures.
+    return {
+      sql: Prisma.sql`WITH si AS (
+   SELECT to_char(s."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') lbl,
+    si.quantity q, si.total-si.tax net, si.tax, COALESCE(si."costTotal", si."unitCost" * si.quantity) cost
+   FROM "SaleItem" si JOIN "Sale" s ON s.id=si."saleId" WHERE s."createdAt">=${from} AND s."createdAt"<=${to} ${scope}
+  ), ri AS (
+   SELECT to_char(r."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') lbl,
+    ri.quantity q, ri.amount-ri.tax net, CASE WHEN ri.sellable THEN ri.cost ELSE 0 END cost
+   FROM "SaleReturnItem" ri JOIN "SaleReturn" r ON r.id=ri."returnId" JOIN "SaleItem" si ON si.id=ri."saleItemId" JOIN "Sale" s ON s.id=si."saleId"
+   WHERE r."createdAt">=${from} AND r."createdAt"<=${to} ${scope}
+  ), sr AS (
+   SELECT to_char(r."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') lbl,
+    SUM(r.total) returned, SUM(r."refundAmount") ext, SUM(r."creditAmount") credit
+   FROM "SaleReturn" r JOIN "Sale" s ON s.id=r."saleId"
+   WHERE r."createdAt">=${from} AND r."createdAt"<=${to} ${scope} GROUP BY 1
+  ), days AS (SELECT lbl FROM si UNION SELECT lbl FROM ri)
+  SELECT d.lbl label,
+   (COALESCE(s.q,0)-COALESCE(r.q,0))::text quantity,
+   ROUND(COALESCE(s.net,0),2)::text net,
+   ROUND(COALESCE(s.tax,0),2)::text tax,
+   ROUND(COALESCE(s.net,0)+COALESCE(s.tax,0),2)::text total,
+   ROUND(COALESCE(sr.returned,0),2)::text returned,
+   ROUND(COALESCE(sr.ext,0),2)::text "externalRefund",
+   ROUND(COALESCE(sr.credit,0),2)::text "exchangeCredit",
+   ROUND(COALESCE(s.net,0)+COALESCE(s.tax,0)-COALESCE(sr.returned,0),2)::text "netAfterReturns"
+   ${profit ? Prisma.sql`,ROUND(COALESCE(s.cost,0)-COALESCE(r.cost,0),2)::text cost,ROUND(COALESCE(s.net,0)-COALESCE(r.net,0)-COALESCE(s.cost,0)+COALESCE(r.cost,0),2)::text profit` : Prisma.empty}
+  FROM days d
+  LEFT JOIN (SELECT lbl,SUM(q) q,SUM(net) net,SUM(tax) tax,SUM(cost) cost FROM si GROUP BY lbl) s ON s.lbl=d.lbl
+  LEFT JOIN (SELECT lbl,SUM(q) q,SUM(net) net,SUM(cost) cost FROM ri GROUP BY lbl) r ON r.lbl=d.lbl
+  LEFT JOIN sr ON sr.lbl=d.lbl`,
+      columns: columns(
+        "label:البيان",
+        "quantity:صافي القطع",
+        "net:المبيعات قبل الضريبة",
+        "tax:الضريبة",
+        "total:شامل الضريبة",
+        "returned:المرتجعات",
+        "externalRefund:رد خارجي",
+        "exchangeCredit:رصيد استبدال",
+        "netAfterReturns:الصافي بعد المرتجعات",
+        ...(profit ? ["cost:تكلفة المباع", "profit:مجمل الربح"] : []),
+      ),
+    };
+  }
   if (
-    ["daily", "monthly", "category", "product", "variant", "cashier"].includes(
+    ["monthly", "category", "product", "variant", "cashier"].includes(
       kind,
     )
   ) {
