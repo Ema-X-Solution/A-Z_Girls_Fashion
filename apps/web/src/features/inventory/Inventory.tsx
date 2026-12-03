@@ -3,7 +3,7 @@ import { Pagination } from "../../components/application/Pagination";
 import { TableSkeleton } from "../../components/application/Skeleton";
 import { usePagination } from "../../hooks/usePagination";
 import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { FileText, Plus, Search } from "lucide-react";
 import { patch, post } from "../../api";
 import { formatDigits, ar, formatDate, formatMoney as fm } from "../../i18n";
 import { Button } from "../../components/ui/button";
@@ -14,13 +14,43 @@ import { useData, useAllowed } from "../../hooks/useData";
 import {
   ErrorState,
   Modal,
-  Field,
   Header,
   Badge,
   Table,
 } from "../../components/application/Primitives";
 import { EntryForm, simple } from "../../components/application/EntryForm";
 import { type Row } from "../../app/types";
+import "./stock-count.css";
+
+// A counter must recognise each line by name, size/color and supplier, never
+// by the internal VAR code.
+function countItemInfo(i: Row) {
+  const product = i.variant?.product;
+  const options = Object.values(i.variant?.options ?? {})
+    .filter(Boolean)
+    .join(" / ");
+  const codes = [product?.supplierCode, product?.primarySupplier?.code].filter(
+    Boolean,
+  ) as string[];
+  return {
+    name: String(product?.nameAr ?? i.variant?.sku ?? ""),
+    options,
+    codes,
+    supplier: String(product?.primarySupplier?.name ?? ""),
+  };
+}
+function sortCountItems(items: Row[]) {
+  return [...items].sort((a, b) => {
+    const x = countItemInfo(a),
+      y = countItemInfo(b);
+    return (
+      Number(!x.supplier) - Number(!y.supplier) ||
+      x.supplier.localeCompare(y.supplier, "ar") ||
+      x.name.localeCompare(y.name, "ar") ||
+      x.options.localeCompare(y.options, "ar")
+    );
+  });
+}
 
 export function Inventory() {
   const [tab, setTab] = useState("balances"),
@@ -364,16 +394,57 @@ export function Inventory() {
               }}
             >
               <p>لقطة المخزون: {formatDate(selected.cutoff)}</p>
-              {selected.items.map((i: Row) => (
-                <Field
-                  key={i.variantId}
-                  label={`${i.variant?.sku ?? i.variantId} • المتوقع ${i.expected}`}
-                >
+              <div className="stock-count-actions">
+                <Button asChild variant="outline" type="button">
+                  <a
+                    href={`/api/inventory/stock-counts/${selected.id}/pdf`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <FileText size={17} />
+                    طباعة ورقة الجرد PDF
+                  </a>
+                </Button>
+              </div>
+              {sortCountItems(selected.items).map((i: Row) => {
+                const info = countItemInfo(i);
+                return (
+                  <div className="field stock-count-item" key={i.variantId}>
+                    <label htmlFor={`count-${i.variantId}`}>
+                      <span className="stock-count-name">
+                        <strong>{info.name}</strong>
+                        {info.options && (
+                          <span className="stock-count-options">
+                            {info.options}
+                          </span>
+                        )}
+                      </span>
+                      <span className="stock-count-meta">
+                        <span>
+                          رقم المورد:{" "}
+                          {info.codes.length
+                            ? info.codes.map((c, n) => (
+                                <span key={c}>
+                                  {n > 0 && " • "}
+                                  <bdi>{c}</bdi>
+                                </span>
+                              ))
+                            : "—"}
+                        </span>
+                        <span>
+                          اسم المورد: <bdi>{info.supplier || "—"}</bdi>
+                        </span>
+                        <span className="stock-count-expected">
+                          المتوقع: <bdi>{i.expected}</bdi>
+                        </span>
+                      </span>
+                    </label>
                   <input
                     required
                     type="number"
                     min="0"
                     step="1"
+                    id={`count-${i.variantId}`}
                     name={i.variantId}
                     defaultValue={i.actual ?? ""}
                     onBlur={(e) => {
@@ -412,8 +483,9 @@ export function Inventory() {
                     }}
                     disabled={selected.status !== "OPEN"}
                   />
-                </Field>
-              ))}
+                  </div>
+                );
+              })}
               {adjust && selected.status === "OPEN" && (
                 <Button disabled={action.busy}>حفظ واعتماد الجرد</Button>
               )}
