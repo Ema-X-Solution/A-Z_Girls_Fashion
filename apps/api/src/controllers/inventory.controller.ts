@@ -8,6 +8,21 @@ import { actor } from "../middleware/auth.js";
 import { once, stock } from "../services/operations.js";
 import { postStockDocument } from "../routes/stock-documents.js";
 import { route, uuid, page, hasCosts } from "../utils/http.js";
+import { stockCountSheetPdf } from "../utils/stock-count-pdf.js";
+
+// What a counter needs to recognise an item: name, size/color, and who
+// supplied it (manual vendor code, auto SUP code, supplier name).
+const countVariantSelect = {
+  sku: true,
+  options: true,
+  product: {
+    select: {
+      nameAr: true,
+      supplierCode: true,
+      primarySupplier: { select: { name: true, code: true } },
+    },
+  },
+} satisfies Prisma.ProductVariantSelect;
 
 export const handleGetInventory: RequestHandler = route(async (req, res) => {
     const locationId =
@@ -122,7 +137,7 @@ export const handlePostInventoryAdjustments: RequestHandler = route(async (req, 
   });
 
 export const handleGetInventoryStockCounts: RequestHandler = route(async (req,res)=>{
- const [data,total]=await Promise.all([db.stockCount.findMany({include:{items:{include:{variant:{select:{sku:true}}}}},orderBy:[{cutoff:"desc"},{id:"desc"}],...page(req.query)}),db.stockCount.count()]);
+ const [data,total]=await Promise.all([db.stockCount.findMany({include:{items:{include:{variant:{select:countVariantSelect}}}},orderBy:[{cutoff:"desc"},{id:"desc"}],...page(req.query)}),db.stockCount.count()]);
  res.json(listResult(req.query,data,total));
 });
 
@@ -263,3 +278,45 @@ export const handlePostInventoryStockCountsByIdApprove: RequestHandler = route(a
     });
     res.json({ data: { ok: true } });
   });
+
+export const handleGetInventoryStockCountPdf: RequestHandler = route(async (req, res) => {
+  const countId = uuid(req.params.id);
+  const count = await db.stockCount.findUniqueOrThrow({
+    where: { id: countId },
+    include: {
+      location: { select: { name: true } },
+      items: { include: { variant: { select: countVariantSelect } } },
+    },
+  });
+  const rows = count.items
+    .map((i) => {
+      const opts = Object.values((i.variant.options ?? {}) as Record<string, unknown>)
+        .map(String)
+        .filter(Boolean)
+        .join(" / ");
+      const sup = i.variant.product.primarySupplier;
+      return {
+        name: i.variant.product.nameAr,
+        options: opts,
+        supplierCode: i.variant.product.supplierCode ?? "",
+        supplierAutoCode: sup?.code ?? "",
+        supplierName: sup?.name ?? "",
+        expected: i.expected,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(!a.supplierName) - Number(!b.supplierName) ||
+        a.supplierName.localeCompare(b.supplierName, "ar") ||
+        a.name.localeCompare(b.name, "ar") ||
+        a.options.localeCompare(b.options, "ar"),
+    );
+  await stockCountSheetPdf(res, {
+    id: count.id,
+    location: count.location.name,
+    cutoff: count.cutoff,
+    modeLabel:
+      count.mode === "CONTINUOUS" ? "جرد مستمر" : "لقطة ثابتة مع إيقاف الحركة",
+    rows,
+  });
+});

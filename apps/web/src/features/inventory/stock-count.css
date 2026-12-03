@@ -1,0 +1,33 @@
+.stock-count-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+}
+.stock-count-item label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.stock-count-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1rem;
+}
+.stock-count-options {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.stock-count-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.stock-count-expected {
+  font-weight: 600;
+  color: var(--text, inherit);
+}

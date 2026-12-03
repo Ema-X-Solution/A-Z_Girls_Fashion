@@ -5,9 +5,38 @@ import {
 } from "lucide-react";
 import { useSession } from "../../api";
 import { Header } from "../../components/application/Primitives";
+import { useData } from "../../hooks/useData";
+import { formatMoney as fm } from "../../i18n";
+import {
+  cairoCalendarDay,
+  dashboardInterval,
+} from "../dashboard/dashboard-period";
+
+// Today's sales including tax (net of today's returns), the same figure as the
+// overview card but fixed to the current Cairo day. Owner and manager only.
+function TodaySales() {
+  const today = cairoCalendarDay(new Date());
+  const interval = dashboardInterval({ from: today, to: today })!;
+  const query = useData(`/reports/dashboard?${new URLSearchParams(interval)}`);
+  const value = query.data?.data?.totalSalesWithTax;
+  if (query.error) return null;
+  return (
+    <div className="stat-grid" style={{ marginBottom: "1.5rem" }}>
+      <section className="stat-card featured" data-testid="today-sales">
+        <div className="stat-top">
+          <span>مبيعات اليوم شامل الضريبة</span>
+          <Receipt size={19} />
+        </div>
+        <strong>{value === undefined ? "—" : fm(value)}</strong>
+        <small>اليوم فقط</small>
+      </section>
+    </div>
+  );
+}
 
 export function QuickAccess() {
   const user = useSession((s) => s.user)!;
+  const sees = user.roles.some((r) => r === "OWNER" || r === "MANAGER");
   const groups = [
     {
       title: "المبيعات ونقطة البيع (الكاشير)",
@@ -220,6 +249,7 @@ export function QuickAccess() {
         title="الوصول السريع"
         subtitle="جميع مكونات وعمليات متجرك في أزرار وصول مباشر وسريع"
       />
+      {sees && <TodaySales />}
       <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
         {groups.map((group) => {
           const visibleActions = group.actions.filter((a) =>

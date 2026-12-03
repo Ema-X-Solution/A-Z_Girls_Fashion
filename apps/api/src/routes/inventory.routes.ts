@@ -28,6 +28,12 @@ inventoryRouter.get(
   controllers.handleGetInventoryStockCounts,
 );
 
+inventoryRouter.get(
+  "/inventory/stock-counts/:id/pdf",
+  can("inventory.count"),
+  controllers.handleGetInventoryStockCountPdf,
+);
+
 inventoryRouter.post(
   "/inventory/stock-counts",
   can("inventory.count"),
