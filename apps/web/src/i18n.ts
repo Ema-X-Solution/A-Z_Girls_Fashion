@@ -122,6 +122,7 @@ export const roleLabels: Record<string, string> = {
 
 export const permissionLabels: Record<string, { label: string; group: string }> = {
   "dashboard.view": { label: "عرض لوحة التحكم والنظرة العامة", group: "النظرة العامة" },
+  "sales.today": { label: "عرض مبيعات اليوم", group: "النظرة العامة" },
   "quick_access.view": { label: "الوصول السريع", group: "النظرة العامة" },
   "pos.access": { label: "الوصول لنقطة البيع (الكاشير)", group: "نقطة البيع" },
   "sales.create": { label: "إنشاء فواتير المبيعات", group: "المبيعات" },

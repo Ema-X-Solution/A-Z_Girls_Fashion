@@ -18,17 +18,11 @@ import { useSession } from "../../api";
 import { Header } from "../../components/application/Primitives";
 import { useData } from "../../hooks/useData";
 import { formatMoney as fm } from "../../i18n";
-import {
-  cairoCalendarDay,
-  dashboardInterval,
-} from "../dashboard/dashboard-period";
 
 // Today's sales including tax (net of today's returns), the same figure as the
 // overview card but fixed to the current Cairo day. Owner, manager and cashier.
 function TodaySales() {
-  const today = cairoCalendarDay(new Date());
-  const interval = dashboardInterval({ from: today, to: today })!;
-  const query = useData(`/reports/dashboard?${new URLSearchParams(interval)}`);
+  const query = useData("/reports/today-sales");
   const value = query.data?.data?.totalSalesWithTax;
   if (query.error) return null;
   return (
@@ -47,7 +41,7 @@ function TodaySales() {
 
 export function QuickAccess() {
   const user = useSession((s) => s.user)!;
-  const sees = user.permissions.includes("dashboard.view");
+  const sees = user.permissions.includes("sales.today");
   const groups = [
     {
       title: "المبيعات ونقطة البيع (الكاشير)",

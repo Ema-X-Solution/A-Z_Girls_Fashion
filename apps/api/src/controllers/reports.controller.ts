@@ -234,6 +234,44 @@ export const handleGetDashboard: RequestHandler = async (req, res, next) => {
     }
   };
 
+const cairoDayFormat = new Intl.DateTimeFormat("en-CA-u-nu-latn", {
+  timeZone: "Africa/Cairo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const cairoDayOf = (d: Date) => cairoDayFormat.format(d);
+// First instant of the current Cairo calendar day (handles 23/25 hour days).
+function cairoDayBounds(now: Date) {
+  const day = cairoDayOf(now);
+  let low = now.getTime() - 36 * 3600000;
+  let high = now.getTime();
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (cairoDayOf(new Date(mid)) >= day) high = mid;
+    else low = mid;
+  }
+  return { from: new Date(high), to: now };
+}
+
+// Today's sales including tax, net of today's returns. Needs only the
+// sales.today permission and exposes only this one figure.
+export const handleGetTodaySales: RequestHandler = async (req, res, next) => {
+  try {
+    const { from, to } = cairoDayBounds(new Date());
+    const data = await db.$transaction(
+      async (tx) => {
+        const d = await dashboardData(tx, actor(req), from, to);
+        return { totalSalesWithTax: d.totalSalesWithTax };
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
+    res.json({ data });
+  } catch (e) {
+    next(e);
+  }
+};
+
 export const handleGetSalesExport: RequestHandler = async (req, res, next) => {
   try {
     const from = z.coerce.date().parse(req.query.from),
