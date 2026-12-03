@@ -197,6 +197,8 @@ export function Dashboard({ reports = false }: { reports?: boolean }) {
                   ["صافي المبيعات قبل الضريبة", d.netSales],
                   ["الخصومات", d.discounts],
                   ["المرتجعات", d.returns],
+                  ["رد خارجي", d.externalRefund],
+                  ["رصيد استبدال", d.exchangeCredit],
                   ["الضريبة", d.tax],
                   ...(d.expenses !== undefined
                     ? [

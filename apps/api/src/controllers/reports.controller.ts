@@ -26,7 +26,8 @@ export async function dashboardData(
       ${all ? Prisma.empty : Prisma.sql`AND s."userId" = ${user.id}::uuid`}
   `;
   const returnsInPeriod = Prisma.sql`
-    SELECT r.id, r.total, r."createdAt" FROM "SaleReturn" r
+    SELECT r.id, r.total, r."refundAmount", r."creditAmount", r."createdAt"
+    FROM "SaleReturn" r
     JOIN "Sale" s ON s.id = r."saleId"
     WHERE r."createdAt" >= ${from.toISOString()}::timestamp AND r."createdAt" <= ${to.toISOString()}::timestamp
       ${all ? Prisma.empty : Prisma.sql`AND s."userId" = ${user.id}::uuid`}
@@ -40,6 +41,8 @@ export async function dashboardData(
     total: Prisma.Decimal;
     orders: number;
     refunds: Prisma.Decimal;
+    externalRefund: Prisma.Decimal;
+    exchangeCredit: Prisma.Decimal;
     returnCount: number;
     taxReturned: Prisma.Decimal;
     soldCost: Prisma.Decimal;
@@ -57,6 +60,8 @@ export async function dashboardData(
       COALESCE(SUM(tax), 0) AS tax,
       COALESCE(SUM(total), 0) AS total, COUNT(*)::int AS orders,
       (SELECT COALESCE(SUM(total), 0) FROM returns) AS refunds,
+      (SELECT COALESCE(SUM("refundAmount"), 0) FROM returns) AS "externalRefund",
+      (SELECT COALESCE(SUM("creditAmount"), 0) FROM returns) AS "exchangeCredit",
       (SELECT COUNT(*)::int FROM returns) AS "returnCount",
       (SELECT COALESCE(SUM(i.tax), 0) FROM "SaleReturnItem" i
         JOIN returns r ON r.id = i."returnId") AS "taxReturned",
@@ -122,6 +127,8 @@ export async function dashboardData(
     totalSalesWithTax: round(totals.total.minus(totals.refunds)).toFixed(2),
     discounts: totals.gross.minus(totals.net).toFixed(2),
     returns: totals.refunds.toFixed(2),
+    externalRefund: totals.externalRefund.toFixed(2),
+    exchangeCredit: totals.exchangeCredit.toFixed(2),
     netSales: round(netSales).toFixed(2),
     tax: round(totals.tax.minus(totals.taxReturned)).toFixed(2),
     orders: totals.orders,
