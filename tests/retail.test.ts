@@ -1841,6 +1841,19 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     const newRow = invoices.find((r) => r.label === replacement.receiptNumber)!;
     expect(newRow.returned).toBe("0.00");
     expect(newRow.netAfterReturns).toBe("824.00");
+    // Daily report: gross day totals, returns split, external refund, net.
+    const dailyReport = (
+      await get("/reports/detail/daily", { from, to })
+    ).data as Record<string, string>[];
+    const dayRow =
+      dailyReport.find((r) => Number(r.returned) >= 948) ?? dailyReport[0]!;
+    expect(Number(dayRow.returned)).toBeGreaterThanOrEqual(948);
+    expect(Number(dayRow.externalRefund)).toBeGreaterThanOrEqual(124);
+    expect(Number(dayRow.exchangeCredit)).toBeGreaterThanOrEqual(824);
+    expect(Number(dayRow.netAfterReturns)).toBeCloseTo(
+      Number(dayRow.total) - Number(dayRow.returned),
+      2,
+    );
     // Sales Excel export has the same two columns.
     const xl = await manager.agent
       .get("/api/reports/sales/export")
