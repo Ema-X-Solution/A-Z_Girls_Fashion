@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- test setup is shared with retail.test.ts; not every helper is used here */
 import { registerRound2Tests } from "./round2-scenarios";
 import { pickSmartOption } from "./smart-select";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
