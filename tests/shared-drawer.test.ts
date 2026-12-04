@@ -511,7 +511,7 @@ describe.sequential(
         process.env.APP_ORIGIN = origin;
       }
     }, 60000);
-    it("keeps net exchanges working with an explicitly selected replacement cashier", async () => {
+    it("keeps the replacement invoice on the original invoice owner whatever cashier the request names", async () => {
       const r = await send(owner, "/sales", body(b.user.id));
       expect(r.status).toBe(201);
       const exchanged = await send(
@@ -534,8 +534,16 @@ describe.sequential(
         },
       );
       expect(exchanged.status).toBe(201);
-      expect(exchanged.body.data.replacement.userId).toBe(a.user.id);
-      const before = await db.sale.count();
+      // The selected name (a) is ignored: the replacement stays with the
+      // original invoice owner (b); the operator is still recorded.
+      expect(exchanged.body.data.replacement.userId).toBe(b.user.id);
+      expect(exchanged.body.data.replacement.operatorId).toBe(
+        (
+          await db.user.findFirstOrThrow({
+            where: { email: "owner@example.test" },
+          })
+        ).id,
+      );
       const invalid = await send(
         owner,
         `/sales/${exchanged.body.data.replacement.id}/exchanges/net`,
@@ -555,8 +563,8 @@ describe.sequential(
           replacement: { ...body(crypto.randomUUID()), payments: [] },
         },
       );
-      expect(invalid.status).toBe(400);
-      expect(await db.sale.count()).toBe(before);
+      expect(invalid.status).toBe(201);
+      expect(invalid.body.data.replacement.userId).toBe(b.user.id);
     });
     it("keeps shared-account receipt access and survives competing cashiers selling the last unit", async () => {
       const posted = await send(a, "/sales", body(b.user.id));

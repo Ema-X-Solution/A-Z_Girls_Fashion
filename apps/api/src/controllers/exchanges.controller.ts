@@ -73,6 +73,11 @@ export const handlePostSalesByIdExchangesNet: RequestHandler = async (req, res, 
         async (tx) => {
           await activeShift(tx, input.replacement.shiftId, actor(req));
           const price = await quoteSale(tx, actor(req), input.replacement);
+          const original = await tx.sale.findUnique({
+            where: { id: saleId },
+            select: { userId: true },
+          });
+          assert(original, "SALE_NOT_FOUND", "Sale not found", 404);
           const returned = await refund(
             tx,
             actor(req),
@@ -91,7 +96,10 @@ export const handlePostSalesByIdExchangesNet: RequestHandler = async (req, res, 
             tx,
             actor(req),
             input.replacement,
-            { exchangeCredit: returned.creditAmount },
+            {
+              exchangeCredit: returned.creditAmount,
+              forcedCashierId: original.userId,
+            },
           );
           const exchange = await tx.exchange.create({
             data: {
