@@ -1,7 +1,7 @@
 import { SmartSelect } from "../../components/application/SmartSelect";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, post, useSession } from "../../api";
+import { api, post } from "../../api";
 import { Button } from "../../components/ui/button";
 import { formatDigits, formatMoney as fm } from "../../i18n";
 import { Modal, Field, ErrorMessage } from "../shared/Controls";
@@ -16,11 +16,6 @@ export function ExchangeDialog({
   sale: Row;
   close: () => void;
 }) {
-  const user = useSession((s) => s.user);
-  const canSellAsSelf =
-    user?.roles.some(
-      (role: string) => role === "OWNER" || role === "MANAGER",
-    ) ?? false;
   const client = useQueryClient(),
     [selected, setSelected] = useState<
       Record<string, { quantity: number; sellable: boolean }>
@@ -28,7 +23,6 @@ export function ExchangeDialog({
     [replacement, setReplacement] = useState<
       { variant?: Row; quantity: number }[]
     >([{ quantity: 1 }]),
-    [cashierId, setCashierId] = useState(""),
     [reason, setReason] = useState(""),
     [reasonType, setReasonType] = useState("CHANGE_MIND"),
     [method, setMethod] = useState("CASH"),
@@ -39,13 +33,6 @@ export function ExchangeDialog({
     [error, setError] = useState(""),
     [done, setDone] = useState<Row | null>(null),
     [key, setKey] = useState(() => crypto.randomUUID());
-  const cashiers = useQuery({
-    queryKey: ["pos-cashiers", cashierId],
-    queryFn: () =>
-      api(
-        `/sales/cashiers?offset=0${cashierId ? `&selected=${cashierId}` : ""}`,
-      ),
-  });
   const shift = useQuery({
     queryKey: ["exchange-shift"],
     queryFn: () => api("/shifts/current"),
@@ -61,7 +48,6 @@ export function ExchangeDialog({
         .map(([saleItemId, v]) => ({ saleItemId, ...v })),
     },
     replacement: {
-      cashierId: canSellAsSelf ? undefined : cashierId || undefined,
       shiftId: shift.data?.data?.id,
       items: replacement
         .filter((r) => r.variant)
@@ -100,15 +86,10 @@ export function ExchangeDialog({
       payments,
       discount,
       discountType,
-      cashierId,
     ],
   );
   async function submit() {
     if (busy) return;
-    if (!cashierId && !canSellAsSelf) {
-      setError("اختر اسم الكاشير للفاتورة البديلة.");
-      return;
-    }
     setBusy(true);
     setError("");
     try {
@@ -153,35 +134,10 @@ export function ExchangeDialog({
           {!shift.isLoading && !shift.data?.data && (
             <p className="notice">افتح وردية الدرج لإتمام الاستبدال.</p>
           )}
-          {!canSellAsSelf && (
-            <>
-              <Field label="اسم الكاشير للفاتورة البديلة">
-                {(id) => (
-                  <SmartSelect
-                    id={id}
-                    name="cashierId"
-                    required={!canSellAsSelf}
-                    label="اسم الكاشير للفاتورة البديلة"
-                    value={cashierId}
-                    disabled={busy}
-                    endpoint="/sales/cashiers"
-                    placeholder="ابحث باسم الكاشير"
-                    optionLabel={(row) => row.name}
-                    onChange={(row) => setCashierId(row.id)}
-                  />
-                )}
-              </Field>
-              {!canSellAsSelf &&
-                !cashiers.isLoading &&
-                !cashiers.data?.data?.length && (
-                  <ErrorMessage
-                    message={
-                      'مفيش كاشير متاح. اربط مستخدمًا نشطًا بدور اسمه "كاشير" بالضبط.'
-                    }
-                  />
-                )}
-            </>
-          )}
+          <p className="note" data-testid="exchange-seller">
+            الفاتورة البديلة تُسجّل باسم صاحب الفاتورة الأصلية:{" "}
+            <b>{sale.receiptSnapshot?.cashierName ?? sale.user?.name ?? ""}</b>
+          </p>
           <h3>الأصناف المرتجعة</h3>
           {sale.items
             .filter((i: Row) => i.returned < i.quantity)
@@ -424,4 +380,4 @@ export function ExchangeDialog({
       )}
     </Modal>
   );
-                                             }
+}

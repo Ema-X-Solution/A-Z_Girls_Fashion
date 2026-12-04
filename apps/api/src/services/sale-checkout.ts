@@ -12,7 +12,12 @@ export async function checkout(
   tx: Tx,
   actor: Actor,
   input: z.infer<typeof checkoutSchema>,
-  options: { exchangeCredit?: Prisma.Decimal } = {},
+  options: {
+    exchangeCredit?: Prisma.Decimal;
+    // Exchange replacement invoices belong to the original invoice owner,
+    // whoever operates the exchange (operatorId still records the operator).
+    forcedCashierId?: string;
+  } = {},
 ) {
   assert(
     !input.requireCustomer || input.customerId,
@@ -21,7 +26,9 @@ export async function checkout(
     400,
   );
   const cashierId =
-    input.cashierId ?? (canSellAsSelf(actor) ? actor.id : undefined);
+    options.forcedCashierId ??
+    input.cashierId ??
+    (canSellAsSelf(actor) ? actor.id : undefined);
   assert(
     cashierId,
     "CASHIER_REQUIRED",
@@ -30,7 +37,12 @@ export async function checkout(
   );
   const cashier = await tx.user.findFirst({
     where: {
-      AND: [selectableCashierScope(actor), { id: cashierId }],
+      AND: [
+        options.forcedCashierId
+          ? { id: options.forcedCashierId }
+          : selectableCashierScope(actor),
+        { id: cashierId },
+      ],
     },
     select: { id: true, name: true, employeeCode: true },
   });
