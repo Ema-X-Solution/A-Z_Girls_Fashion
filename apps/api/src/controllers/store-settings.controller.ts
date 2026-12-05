@@ -61,17 +61,48 @@ export const handleDeleteShippingZone: RequestHandler = route(async (req, res) =
 const secretKeys = ["paymobApiKey", "paymobIntegrationId", "paymobIframeId", "paymobHmacSecret"] as const;
 const textKeys = ["storeName", "supportPhone", "supportEmail", "paymobWebhookUrl"] as const;
 
+// The warehouses the store sells from; falls back to the first location until one is picked.
+export async function storeWarehouseIds(client: any): Promise<string[]> {
+  const settings = await client.storeSettings.findUnique({ where: { id: "default" } });
+  const chosen: string[] = settings?.storeLocationIds ?? [];
+  if (chosen.length) return chosen;
+  const first = await client.stockLocation.findFirst({ orderBy: { createdAt: "asc" } });
+  return first ? [first.id as string] : [];
+}
+
 // Secrets are never sent back to the browser, only whether each one is set.
 function publicSettings(s: any) {
-  const out: Record<string, unknown> = { id: s.id, onlinePaymentEnabled: s.onlinePaymentEnabled, cashOnDeliveryEnabled: s.cashOnDeliveryEnabled };
+  const out: Record<string, unknown> = { id: s.id, onlinePaymentEnabled: s.onlinePaymentEnabled, cashOnDeliveryEnabled: s.cashOnDeliveryEnabled, storeLocationIds: s.storeLocationIds ?? [] };
   for (const k of textKeys) out[k] = s[k];
   for (const k of secretKeys) out[`${k}Set`] = !!s[k];
   return out;
 }
 
+export const handleGetStoreWarehouses: RequestHandler = route(async (_req, res) => {
+  const ids = await storeWarehouseIds(db);
+  const rows = ids.length
+    ? await db.stockLocation.findMany({ where: { id: { in: ids } }, include: { branch: true } })
+    : [];
+  const ordered = ids
+    .map((id) => rows.find((r) => r.id === id))
+    .filter(Boolean)
+    .map((l: any) => ({ id: l.id, name: l.name, branchName: l.branch?.name ?? "" }));
+  res.json({ data: ordered });
+});
+
 export const handleGetStoreSettings: RequestHandler = route(async (_req, res) => {
   const row = (await db.storeSettings.findUnique({ where: { id: "default" } })) ?? (await db.storeSettings.create({ data: { id: "default" } }));
-  res.json({ data: publicSettings(row) });
+  const locations = await db.stockLocation.findMany({
+    orderBy: { name: "asc" },
+    include: { branch: true },
+  });
+  res.json({
+    data: {
+      ...publicSettings(row),
+      storeLocationIds: row.storeLocationIds.length ? row.storeLocationIds : locations.slice(0, 1).map((l) => l.id),
+      locations: locations.map((l) => ({ id: l.id, name: l.name, branchName: l.branch?.name ?? "" })),
+    },
+  });
 });
 
 const settingsSchema = z.object({
@@ -81,6 +112,7 @@ const settingsSchema = z.object({
   onlinePaymentEnabled: z.boolean().optional(),
   cashOnDeliveryEnabled: z.boolean().optional(),
   paymobWebhookUrl: z.string().trim().max(300).url().or(z.literal("")).optional(),
+  storeLocationIds: z.array(z.string().uuid()).max(50).optional(),
   // Empty string means "leave as is". Use clear* flags to wipe a secret.
   paymobApiKey: z.string().trim().max(2000).optional(),
   paymobIntegrationId: z.string().trim().max(50).optional(),

@@ -122,6 +122,12 @@ export const nav = [
     icon: Truck,
   },
   {
+    path: "/store/reports",
+    title: "تقارير المتجر",
+    permission: "store.reports.view",
+    icon: ChartNoAxesCombined,
+  },
+  {
     path: "/store/settings",
     title: "إعدادات المتجر الإلكتروني",
     permission: "store.settings.manage",

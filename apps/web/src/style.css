@@ -947,6 +947,38 @@ tr:last-child td {
 .field.field-wide {
   grid-column: 1 / -1;
 }
+/* Multi-select list of options: labelled checkboxes inside one bordered box. */
+.form-grid > .field-multicheck {
+  grid-column: 1 / -1;
+}
+.field-multicheck .multicheck-title {
+  font-weight: 500;
+}
+.field-multicheck .multicheck-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.field-multicheck .multicheck-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: inherit;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.field-multicheck .multicheck-option input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+}
 /* Submit inside the field grid: same label spacer as a field, button aligned with the inputs. */
 .form-grid > .field-submit {
   align-self: start;

@@ -27,10 +27,22 @@ export function StoreSettingsPage() {
               ...s,
               onlinePaymentEnabled: String(!!s.onlinePaymentEnabled),
               cashOnDeliveryEnabled: String(!!s.cashOnDeliveryEnabled),
+              storeLocationIds: (s.storeLocationIds as string[] | undefined) ?? [],
             }}
             fields={[
               { key: "general", label: "بيانات المتجر", type: "section" },
               { ...simple("storeName", "اسم المتجر"), maxLength: 100, wide: true },
+              {
+                key: "storeLocationIds",
+                label: "مخازن المتجر",
+                type: "multicheck",
+                required: false,
+                hint: "المتجر يعرض مجموع الكميات من المخازن المختارة بس، ومش من كل المخازن",
+                options: ((s.locations as Row[] | undefined) ?? []).map((l) => ({
+                  value: String(l.id),
+                  label: l.branchName ? `${l.name} — ${l.branchName}` : String(l.name),
+                })),
+              },
               { ...simple("supportPhone", "هاتف خدمة العملاء", "text", false), maxLength: 30 },
               { ...simple("supportEmail", "بريد خدمة العملاء", "text", false), maxLength: 120 },
               { key: "payment", label: "طرق الدفع", type: "section" },
@@ -92,6 +104,7 @@ export function StoreSettingsPage() {
                       paymobWebhookUrl: body.paymobWebhookUrl ?? "",
                       onlinePaymentEnabled: body.onlinePaymentEnabled === "true",
                       cashOnDeliveryEnabled: body.cashOnDeliveryEnabled === "true",
+                      storeLocationIds: (body.storeLocationIds as string[]) ?? [],
                       ...Object.fromEntries(secretKeys.map((k) => [k, String(body[k] ?? "")])),
                       ...(body.clearSecrets === "true" ? { clearSecrets: secretKeys } : {}),
                     }),

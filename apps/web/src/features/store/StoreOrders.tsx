@@ -148,20 +148,37 @@ function OrderDetail({ id }: { id: string }) {
     canSell = useAllowed("sales.create"),
     canRefund = useAllowed("sales.refund"),
     shift = useData("/shifts/current"),
+    warehouses = useData("/store/warehouses"),
     action = useAction(),
     [cancelling, setCancelling] = useState(false),
     [reason, setReason] = useState(""),
+    [fulfil, setFulfil] = useState(""),
     [mismatch, setMismatch] = useState(false);
   const o: Row | undefined = query.data?.data;
   if (!o) return query.error ? <ErrorState error={query.error} retry={() => query.refetch()} /> : <Loading />;
   const shiftId = shift.data?.data?.id as string | undefined;
+  const stores: Row[] = warehouses.data?.data ?? [];
+  const shiftLocationId = shift.data?.data?.register?.locationId as
+    | string
+    | undefined;
+  // Default to the shift's own warehouse when it is one of the store's warehouses.
+  const chosen =
+    fulfil ||
+    (shiftLocationId && stores.some((w) => w.id === shiftLocationId)
+      ? shiftLocationId
+      : (stores[0]?.id as string | undefined)) ||
+    "";
   const active = o.status !== "CANCELLED";
   const next = nextOf[o.status];
   const convert = (acceptPosPrices: boolean) =>
     action.run(
       async () => {
         try {
-          await post(`/store/orders/${id}/convert`, { shiftId, acceptPosPrices });
+          await post(`/store/orders/${id}/convert`, {
+            shiftId,
+            acceptPosPrices,
+            ...(chosen ? { storeLocationId: chosen } : {}),
+          });
         } catch (e: any) {
           if (e?.code === "PRICE_MISMATCH") setMismatch(true);
           throw e;
@@ -182,7 +199,23 @@ function OrderDetail({ id }: { id: string }) {
         <div className="store-order-actions">
           {next && <Button disabled={action.busy} onClick={() => action.run(() => patch(`/store/orders/${id}/status`, { status: next }), undefined, true)}>{nextLabel[next]}</Button>}
           {!o.sale && canSell && (
-            <Button variant="outline" disabled={action.busy || !shiftId} onClick={() => convert(false)}>تحويل إلى فاتورة بيع</Button>
+            <>
+              <label className="store-fulfil">
+                <span>يصرف من مخزن</span>
+                <select
+                  value={chosen}
+                  disabled={action.busy || stores.length === 0}
+                  onChange={(e) => setFulfil(e.target.value)}
+                >
+                  {stores.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.branchName ? `${w.name} — ${w.branchName}` : w.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button variant="outline" disabled={action.busy || !shiftId} onClick={() => convert(false)}>تحويل إلى فاتورة بيع</Button>
+            </>
           )}
           <Button variant="ghost" onClick={() => setCancelling(true)}>إلغاء الطلب</Button>
         </div>

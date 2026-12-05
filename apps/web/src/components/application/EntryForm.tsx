@@ -59,7 +59,11 @@ export function EntryForm({
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        const data = Object.fromEntries(new FormData(e.currentTarget));
+        const form = new FormData(e.currentTarget);
+        const data: Row = Object.fromEntries(form);
+        for (const f of fields)
+          if (f.type === "multicheck")
+            data[f.key] = form.getAll(f.key).map(String);
         if (
           typeof data.password === "string" &&
           data.password.length > 0 &&
@@ -78,7 +82,7 @@ export function EntryForm({
             <div key={f.key} className="form-section" role="presentation">
               {f.label}
             </div>
-          ) : f.type === "switch" ? (
+          ) : f.type === "multicheck" ? null : f.type === "switch" ? (
             <div key={f.key} className="field field-switch">
               <div className="switch-copy">
                 <strong>{f.label}</strong>
@@ -194,6 +198,27 @@ export function EntryForm({
             </Field>
           ),
         )}
+        {fields
+          .filter((f) => f.type === "multicheck")
+          .map((f) => (
+            <div key={f.key} className="field field-multicheck">
+              <span className="multicheck-title">{f.label}</span>
+              {f.hint && <small>{f.hint}</small>}
+              <div className="multicheck-options">
+                {(f.options ?? []).map((o) => (
+                  <label key={o.value} className="multicheck-option">
+                    <input
+                      type="checkbox"
+                      name={f.key}
+                      value={o.value}
+                      defaultChecked={(initial[f.key] ?? []).includes(o.value)}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
         {inlineSubmit && (
           <div className="field field-submit">
             <label aria-hidden="true">&nbsp;</label>

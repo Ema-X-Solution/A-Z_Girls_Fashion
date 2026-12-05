@@ -9,6 +9,7 @@ import { pagination, paginated } from "../utils/pagination.js";
 import { checkout } from "../services/sale-checkout.js";
 import { quoteSale } from "../services/sale-pricing.js";
 import { refund } from "../services/sale-returns.js";
+import { storeWarehouseIds } from "./store-settings.controller.js";
 
 export const orderStatuses = ["NEW", "PREPARING", "SHIPPED", "DELIVERED", "CANCELLED"] as const;
 // Forward flow only. Cancelling is a separate action (see cancel) because it may return stock.
@@ -98,6 +99,8 @@ export const handlePatchStoreOrderStatus: RequestHandler = route(async (req, res
 const convertSchema = z.object({
   shiftId: id,
   cashierId: id.optional(),
+  // Which of the store's warehouses fulfils the order. Defaults to the shift's own location.
+  storeLocationId: id.optional(),
   // The invoice is priced from the current POS price list. When that differs from what
   // the customer was charged online, the caller must confirm it explicitly.
   acceptPosPrices: z.boolean().default(false),
@@ -128,6 +131,22 @@ export const handleConvertStoreOrder: RequestHandler = route(async (req, res) =>
     assert(order.status !== "CANCELLED", "ORDER_CANCELLED", "الطلب ملغي.", 409);
     assert(!order.saleId, "ALREADY_CONVERTED", "تم تحويل هذا الطلب إلى فاتورة بالفعل.", 409);
     const a = actor(req);
+    // Stock must leave the store warehouse: the open shift has to sit on it.
+    const shift = await tx.cashShift.findUnique({
+      where: { id: body.shiftId },
+      include: { register: true },
+    });
+    assert(shift, "SHIFT_REQUIRED", "الوردية غير موجودة.", 400);
+    const warehouses = await storeWarehouseIds(tx);
+    const rows = warehouses.length
+      ? await tx.stockLocation.findMany({ where: { id: { in: warehouses } } })
+      : [];
+    assert(
+      !warehouses.length || warehouses.includes(shift.register.locationId),
+      "STORE_WAREHOUSE_MISMATCH",
+      `الوردية المفتوحة على مخزن تاني. افتح وردية على واحد من مخازن المتجر (${rows.map((r: any) => r.name).join("، ") || "حددها من إعدادات المتجر"}) قبل تحويل الطلب، عشان المخزون مايخرجش من مخزن غلط.`,
+      409,
+    );
     const pricing = await quoteSale(tx, a, saleInput(order, body, "0") as any);
     const total = pricing.sum.total.toFixed(2);
     assert(
@@ -136,7 +155,16 @@ export const handleConvertStoreOrder: RequestHandler = route(async (req, res) =>
       `سعر الفاتورة من قائمة أسعار الكاشير (${total}) يختلف عن إجمالي أصناف الطلب (${order.subtotal.toFixed(2)}). أكد المتابعة بأسعار الكاشير.`,
       409,
     );
-    const sale = await checkout(tx, a, saleInput(order, body, total) as any);
+    const fulfil = body.storeLocationId ?? shift.register.locationId;
+    assert(
+      !warehouses.length || warehouses.includes(fulfil),
+      "STORE_WAREHOUSE_INVALID",
+      "المخزن المختار مش من مخازن المتجر. اختر مخزن من القائمة.",
+      409,
+    );
+    const sale = await checkout(tx, a, saleInput(order, body, total) as any, {
+      stockLocationId: fulfil,
+    });
     await tx.storeOrder.update({ where: { id: orderId }, data: { saleId: sale.id } });
     await audit(tx, a.id, "STORE_ORDER_CONVERT", orderId, { saleId: sale.id });
     return tx.storeOrder.findUniqueOrThrow({ where: { id: orderId }, include: orderInclude });

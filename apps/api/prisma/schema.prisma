@@ -840,5 +840,8 @@ model StoreSettings {
   paymobIframeId String @default("")
   paymobHmacSecret String @default("")
   paymobWebhookUrl String @default("")
+  // The warehouses the online store sells from, in the owner's order. Availability
+  // is the sum across them only, never every location.
+  storeLocationIds String[] @default([])
   updatedAt DateTime @updatedAt
 }

@@ -21,8 +21,12 @@ app.use((error: AppError, _req: Request, res: Response, _next: NextFunction) => 
 beforeEach(() => {
   upserts = [];
   row = { id: "default", storeName: "A&Z", supportPhone: "", supportEmail: "", onlinePaymentEnabled: true, cashOnDeliveryEnabled: false,
-    paymobApiKey: "SECRET-KEY", paymobIntegrationId: "", paymobIframeId: "", paymobHmacSecret: "SECRET-HMAC", paymobWebhookUrl: "" };
+    paymobApiKey: "SECRET-KEY", paymobIntegrationId: "", paymobIframeId: "", paymobHmacSecret: "SECRET-HMAC", paymobWebhookUrl: "",
+    storeLocationIds: [] };
   vi.spyOn(db.storeSettings, "findUnique").mockImplementation((async () => row) as any);
+  vi.spyOn(db.stockLocation, "findMany").mockImplementation((async () => [
+    { id: "22222222-2222-4222-8222-222222222222", name: "المحل", branch: { name: "الفرع الرئيسي" } },
+  ]) as any);
   vi.spyOn(db, "$transaction").mockImplementation(async (fn: any) => fn({
     storeSettings: { upsert: async ({ update }: any) => { upserts.push(update); row = { ...row, ...update }; return row; } },
     auditLog: { create: async () => ({}) },
@@ -40,6 +44,21 @@ describe("store settings", () => {
     expect(JSON.stringify(res.body)).not.toMatch(/SECRET/);
     expect(res.body.data.paymobApiKeySet).toBe(true);
     expect(res.body.data.paymobIframeIdSet).toBe(false);
+  });
+  it("defaults the store warehouses to the first location until one is chosen", async () => {
+    const res = await request(app).get("/api/store/settings");
+    expect(res.body.data.storeLocationIds).toEqual([
+      "22222222-2222-4222-8222-222222222222",
+    ]);
+    expect(res.body.data.locations[0].name).toBe("المحل");
+  });
+  it("stores the chosen warehouses as an ordered list", async () => {
+    const ids = [
+      "33333333-3333-4333-8333-333333333333",
+      "22222222-2222-4222-8222-222222222222",
+    ];
+    await request(app).put("/api/store/settings").send({ storeLocationIds: ids });
+    expect(upserts[0]).toEqual({ storeLocationIds: ids });
   });
   it("keeps a stored secret when the field is left empty and clears it on request", async () => {
     await request(app).put("/api/store/settings").send({ storeName: "New", paymobApiKey: "" });

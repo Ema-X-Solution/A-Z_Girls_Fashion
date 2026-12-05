@@ -18,6 +18,8 @@ let pg: EmbeddedPostgres,
   app: Express,
   owner: any,
   location: any,
+  second: any,
+  branch: any,
   register: any,
   shift: any;
 let pgStarted = false;
@@ -163,6 +165,16 @@ beforeAll(async () => {
   shift = await db.cashShift.create({
     data: { registerId: register.id, userId: owner.user.id, openingCash: 500 },
   });
+  // The store sells from the register's warehouse plus a second one.
+  branch = await db.branch.findFirstOrThrow();
+  second = await db.stockLocation.create({
+    data: { name: "مخزن أكتوبر", branchId: branch.id },
+  });
+  await db.storeSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default", storeLocationIds: [location.id, second.id] },
+    update: { storeLocationIds: [location.id, second.id] },
+  });
 }, 180000);
 
 afterAll(async () => {
@@ -256,6 +268,85 @@ describe.sequential("store order convert and refund", () => {
 
     const returned = await db.saleItem.findMany({ where: { saleId } });
     expect(returned.every((i) => i.returned === i.quantity)).toBe(true);
+  }, 120000);
+
+  it("fulfils from the chosen store warehouse and refuses other ones", async () => {
+    const variant = await fixtureVariant();
+    await db.stockBalance.upsert({
+      where: {
+        variantId_locationId: {
+          variantId: variant.id,
+          locationId: second.id,
+        },
+      },
+      create: {
+        variantId: variant.id,
+        locationId: second.id,
+        quantity: 4,
+        averageCost: 100,
+      },
+      update: { quantity: 4 },
+    });
+    await db.stockBatch.create({
+      data: {
+        variantId: variant.id,
+        locationId: second.id,
+        quantity: 4,
+        remaining: 4,
+        unitCost: "100.00",
+        reference: "STORE-FLOW-OCTOBER",
+        type: "PURCHASE",
+      },
+    });
+    const mainBefore = await stockAt(variant.id);
+    const order = await makeOrder(variant, 1, "1.00");
+
+    const outside = await post(owner, `/store/orders/${order.id}/convert`, {
+      shiftId: shift.id,
+      acceptPosPrices: true,
+      storeLocationId: "99999999-9999-4999-8999-999999999999",
+    });
+    expect(outside.status).toBe(409);
+    expect(outside.body.error.code).toBe("STORE_WAREHOUSE_INVALID");
+
+    const converted = await post(owner, `/store/orders/${order.id}/convert`, {
+      shiftId: shift.id,
+      acceptPosPrices: true,
+      storeLocationId: second.id,
+    });
+    expect(converted.status).toBe(201);
+    const secondBalance = await db.stockBalance.findUniqueOrThrow({
+      where: {
+        variantId_locationId: { variantId: variant.id, locationId: second.id },
+      },
+    });
+    expect(secondBalance.quantity).toBe(3);
+    expect(await stockAt(variant.id)).toBe(mainBefore);
+  }, 120000);
+
+  it("refuses a shift that is not on one of the store warehouses", async () => {
+    const other = await db.stockLocation.create({
+      data: { name: "مخزن تاني", branchId: branch.id },
+    });
+    const otherRegister = await db.register.create({
+      data: { name: "كاشير المخزن التاني", branchId: branch.id, locationId: other.id },
+    });
+    // One open shift per user: close the main one before opening this one.
+    await db.cashShift.update({
+      where: { id: shift.id },
+      data: { closedAt: new Date() },
+    });
+    const otherShift = await db.cashShift.create({
+      data: { registerId: otherRegister.id, userId: owner.user.id, openingCash: 100 },
+    });
+    const variant = await fixtureVariant();
+    const order = await makeOrder(variant, 1, "1.00");
+    const res = await post(owner, `/store/orders/${order.id}/convert`, {
+      shiftId: otherShift.id,
+      acceptPosPrices: true,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("STORE_WAREHOUSE_MISMATCH");
   }, 120000);
 
   it("cancels an unconverted order without touching stock", async () => {

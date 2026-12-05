@@ -27,5 +27,10 @@ storeRouter.get("/store/shipping-zones", can("store.settings.manage"), settings.
 storeRouter.post("/store/shipping-zones", can("store.settings.manage"), settings.handlePostShippingZone);
 storeRouter.patch("/store/shipping-zones/:id", can("store.settings.manage"), settings.handlePatchShippingZone);
 storeRouter.delete("/store/shipping-zones/:id", can("store.settings.manage"), settings.handleDeleteShippingZone);
+storeRouter.get("/store/warehouses", can("store.orders.view"), settings.handleGetStoreWarehouses);
 storeRouter.get("/store/settings", can("store.settings.manage"), settings.handleGetStoreSettings);
 storeRouter.put("/store/settings", can("store.settings.manage"), settings.handlePutStoreSettings);
+
+import * as reports from "../controllers/store-reports.controller.js";
+
+storeRouter.get("/store/reports", can("store.reports.view"), reports.handleGetStoreReports);
