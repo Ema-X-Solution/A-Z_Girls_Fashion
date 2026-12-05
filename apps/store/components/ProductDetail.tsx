@@ -9,7 +9,10 @@ import { ProductMedia } from "./ProductMedia";
 
 export function ProductDetail({ product }: { product: Product }) {
   const { add } = useCart();
-  const { t } = useLang();
+  const { t, lang } = useLang();
+  // In Arabic the gallery reads right to left: the left arrow is the next picture
+  // and a swipe to the right moves forward, the mirror of the English behaviour.
+  const rtl = lang === "ar";
   const [image, setImage] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
@@ -53,7 +56,10 @@ export function ProductDetail({ product }: { product: Product }) {
             const dx = event.changedTouches[0].clientX - start.x;
             const dy = event.changedTouches[0].clientY - start.y;
             touch.current = null;
-            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? -1 : 1);
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+              const forward = rtl ? dx > 0 : dx < 0;
+              move(forward ? 1 : -1);
+            }
           }}
         >
           <ProductMedia
@@ -76,7 +82,7 @@ export function ProductDetail({ product }: { product: Product }) {
                 }}
                 className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-lg text-cream transition hover:bg-ink"
               >
-                ‹
+                {rtl ? "‹" : "›"}
               </button>
               <button
                 type="button"
@@ -87,7 +93,7 @@ export function ProductDetail({ product }: { product: Product }) {
                 }}
                 className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-lg text-cream transition hover:bg-ink"
               >
-                ›
+                {rtl ? "›" : "‹"}
               </button>
               <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
                 {pictures.map((picture, index) => (
@@ -118,7 +124,7 @@ export function ProductDetail({ product }: { product: Product }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
         <div>
           <p className="text-[11px] text-muted">{product.category.name}</p>
           <h1 className="mt-1 text-2xl font-bold text-cream">{product.title}</h1>
@@ -211,6 +217,14 @@ export function ProductDetail({ product }: { product: Product }) {
             </Link>
           </p>
         )}
+        {product.description && (
+          <p className="line-clamp-4 border-t border-line/70 pt-3 text-xs leading-relaxed text-muted">
+            {product.description}
+          </p>
+        )}
+        <p className="rounded-xl border border-line/70 bg-surface px-3 py-2 text-[11px] text-muted">
+          {t("product.shippingNote")}
+        </p>
       </div>
     </div>
   );

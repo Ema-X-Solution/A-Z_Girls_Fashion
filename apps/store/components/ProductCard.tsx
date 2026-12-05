@@ -88,8 +88,8 @@ export function ProductCard({ product }: { product: Card }) {
       </div>
 
       {open && (
-        <div className="absolute inset-0 z-10 flex flex-col gap-2 overflow-y-auto bg-ink/95 p-3 text-cream backdrop-blur-sm">
-          <p className="text-[12px] font-bold">{product.title}</p>
+        <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-1.5 rounded-b-2xl border-t border-line/70 bg-ink/97 p-2.5 text-cream backdrop-blur-sm">
+          <p className="line-clamp-1 text-[12px] font-bold">{product.title}</p>
           {sizes.length > 1 && (
             <div>
               <p className="mb-1 text-[10px] text-muted">{t("product.size")}</p>
@@ -99,7 +99,7 @@ export function ProductCard({ product }: { product: Card }) {
                     key={option}
                     type="button"
                     onClick={() => setSize(option)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] ${
+                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
                       option === size ? "border-gold bg-gold text-ink" : "border-line text-muted"
                     }`}
                   >
@@ -118,7 +118,7 @@ export function ProductCard({ product }: { product: Card }) {
                     key={option}
                     type="button"
                     onClick={() => setColor(option)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] ${
+                    className={`rounded-full border px-2 py-0.5 text-[11px] ${
                       option === color ? "border-gold bg-gold text-ink" : "border-line text-muted"
                     }`}
                   >
@@ -128,19 +128,19 @@ export function ProductCard({ product }: { product: Card }) {
               </div>
             </div>
           )}
-          <div className="mt-auto flex gap-2 pt-1">
+          <div className="flex gap-1.5 pt-0.5">
             <button
               type="button"
               onClick={() => chosen && put(chosen.id)}
               disabled={!chosen || chosen.available <= 0}
-              className="flex-1 rounded-full bg-gold px-3 py-2 text-[12px] font-bold text-ink disabled:opacity-60"
+              className="flex-1 rounded-full bg-gold px-3 py-1.5 text-[12px] font-bold text-ink disabled:opacity-60"
             >
               {t("card.quickConfirm")}
             </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-full border border-line px-3 py-2 text-[12px] text-muted"
+              className="rounded-full border border-line px-3 py-1.5 text-[12px] text-muted"
             >
               {t("card.quickCancel")}
             </button>
