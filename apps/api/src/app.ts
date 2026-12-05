@@ -19,6 +19,7 @@ import { checkoutRecovery } from "./routes/checkout-recovery.js";
 import { discountApprovals } from "./routes/discount-approvals.js";
 import { promotions } from "./routes/promotions.js";
 import { publicBranding, branding } from "./routes/branding.js";
+import { publicStorefront } from "./routes/storefront.routes.js";
 import { expenseWorkflow } from "./routes/expense-workflow.js";
 import { administration } from "./routes/administration.js";
 import { customerDiscounts } from "./routes/customer-discounts.js";
@@ -93,6 +94,7 @@ app.post(
 );
 
 app.use("/api", publicBranding);
+app.use("/api", publicStorefront);
 
 app.use("/api", authenticate);
 
