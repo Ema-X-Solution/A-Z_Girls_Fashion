@@ -46,6 +46,11 @@ export const permissions = [
   "roles.manage",
   "settings.manage",
   "audit.view",
+  "store.products.manage",
+  "store.orders.view",
+  "store.orders.manage",
+  "store.settings.manage",
+  "store.reports.view",
 ] as const;
 export type Permission = (typeof permissions)[number];
 export const roleDefaults: Record<string, readonly Permission[]> = {
@@ -58,6 +63,11 @@ export const roleDefaults: Record<string, readonly Permission[]> = {
         "settings.manage",
         "audit.view",
         "reports.profit",
+        "store.products.manage",
+        "store.orders.view",
+        "store.orders.manage",
+        "store.settings.manage",
+        "store.reports.view",
       ].includes(p),
   ),
   CASHIER: [

@@ -29,6 +29,7 @@ import { Sales } from "../features/sales/Sales";
 import { Shifts } from "../features/shifts/Shifts";
 import { Records } from "../features/records/Records";
 import { StoreSettings } from "../features/settings/StoreSettings";
+import { StoreProducts } from "../features/store/StoreProducts";
 import { RolesPage } from "../features/roles/RolesPage";
 
 export function Shell() {
@@ -179,6 +180,14 @@ export function Shell() {
               element={
                 <Gate permission="pos.access">
                   <POS />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/products"
+              element={
+                <Gate permission="store.products.manage">
+                  <StoreProducts />
                 </Gate>
               }
             />
