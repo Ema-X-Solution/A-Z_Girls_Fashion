@@ -17,6 +17,9 @@ export async function checkout(
     // Exchange replacement invoices belong to the original invoice owner,
     // whoever operates the exchange (operatorId still records the operator).
     forcedCashierId?: string;
+    // Stock leaves this warehouse instead of the shift register's own one; used by
+    // online store orders fulfilled from a chosen store warehouse.
+    stockLocationId?: string;
   } = {},
 ) {
   assert(
@@ -94,7 +97,7 @@ export async function checkout(
   )) {
     const cost = await stock(tx, actor, {
       variantId: line.variantId,
-      locationId: shift.register.locationId,
+      locationId: options.stockLocationId ?? shift.register.locationId,
       quantity: -line.quantity,
       type: "SALE",
       reference: saleId,

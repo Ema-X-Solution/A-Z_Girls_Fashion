@@ -921,7 +921,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     );
     try {
       await mkdir("test-results", { recursive: true });
-      await page.goto(browserOrigin, { waitUntil: "domcontentloaded" });
+      await page.goto(`${browserOrigin}/admin/`, { waitUntil: "domcontentloaded" });
       await page.screenshot({ path: "test-results/login.png", fullPage: true });
       await page.getByLabel("البريد الإلكتروني").fill("cashier@example.test");
       await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
@@ -1136,7 +1136,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         path: "test-results/supplier-statement.png",
         fullPage: true,
       });
-      await page.goto(`${browserOrigin}/suppliers`);
+      await page.goto(`${browserOrigin}/admin/suppliers`);
       await page
         .getByRole("textbox", { name: "بحث الموردين", exact: true })
         .fill("Test supplier");
@@ -1155,7 +1155,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
           exact: true,
         }),
       ).toHaveValue("2");
-      await page.goto(`${browserOrigin}/suppliers/${supplier.id}`);
+      await page.goto(`${browserOrigin}/admin/suppliers/${supplier.id}`);
       await page
         .getByRole("button", { name: "فواتير المورد", exact: true })
         .click();
@@ -1933,11 +1933,15 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         ).status(),
       ).toBe(200);
       const page = await context.newPage();
-      await page.goto(url + "/sales");
+      await page.goto(url + "/admin/sales");
       await page
         .getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...")
         .fill(String(original.number));
-      const row = page.locator("tr", { hasText: original.receiptNumber! });
+      // The exchange's replacement row also mentions the original number, so match
+      // the receipt-number cell itself instead of any cell in the row.
+      const row = page
+        .locator("tr")
+        .filter({ has: page.locator(`strong:text-is("${original.receiptNumber!}")`) });
       await browserExpect(row.getByTestId("sale-row-net")).toContainText(
         "الصافي",
       );
@@ -3034,7 +3038,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         ).status(),
       ).toBe(200);
       const managerPage = await managerContext.newPage();
-      await managerPage.goto(`${url}/pos`);
+      await managerPage.goto(`${url}/admin/pos`);
       await managerPage
         .getByRole("textbox", { name: "مسح الباركود" })
         .fill(b.barcode);
@@ -3245,7 +3249,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         if (response.status() === 429)
           console.info("Other-tab rate limit: " + response.url());
       });
-      await otherTab.goto(`${url}/pos`);
+      await otherTab.goto(`${url}/admin/pos`);
       await otherTab.screenshot({
         path: "test-results/other-tab-state.png",
         fullPage: true,
@@ -3748,7 +3752,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         ).status(),
       ).toBe(200);
       const page = await context.newPage();
-      await page.goto(url + "/customers");
+      await page.goto(url + "/admin/customers");
       await page.getByLabel("بحث العملاء").fill("Edited customer");
       await page
         .getByRole("button", { name: "سجل العميل", exact: true })
@@ -4348,7 +4352,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         ).status(),
       ).toBe(200);
       const page = await context.newPage();
-      await page.goto(url + "/settings");
+      await page.goto(url + "/admin/settings");
       await browserExpect(
         page.getByLabel("تفعيل برنامج الولاء", { exact: true }),
       ).toBeChecked();
@@ -4371,7 +4375,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       const v = await db.productVariant.findUniqueOrThrow({
         where: { sku: "LOYALTY-V1" },
       });
-      await page.goto(url + "/pos");
+      await page.goto(url + "/admin/pos");
       await page
         .getByRole("textbox", { name: "مسح الباركود", exact: true })
         .fill(v.barcode);
@@ -4401,7 +4405,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         fullPage: true,
       });
       await page.keyboard.press("Escape");
-      await page.goto(url + "/inventory");
+      await page.goto(url + "/admin/inventory");
       await page
         .getByRole("button", {
           name: "التحويلات والتالف والتسويات",
@@ -4539,7 +4543,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         ).status(),
       ).toBe(200);
       const page = await context.newPage();
-      await page.goto(url + "/pos");
+      await page.goto(url + "/admin/pos");
       const variant = await db.productVariant.findUniqueOrThrow({
         where: { sku: "LOYALTY-V1" },
       });
@@ -4655,7 +4659,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       });
       expect((await posted.json()).data.customerId).toBe(c.id);
       await browserExpect(page.locator(".receipt-preview")).toBeVisible();
-      await page.goto(url + "/customers");
+      await page.goto(url + "/admin/customers");
       await page.getByLabel("بحث العملاء").fill("01260000002");
       await browserExpect(
         page.getByRole("cell", { name: "بدون اسم", exact: true }),

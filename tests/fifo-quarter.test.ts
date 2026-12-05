@@ -890,12 +890,12 @@ describe.sequential("FIFO and quarterly closing on real PostgreSQL", () => {
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(url + "/reports");
+      await page.goto(url + "/admin/reports");
       await page.getByLabel("البريد الإلكتروني").fill("owner@example.test");
       await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
       await page.getByRole("button", { name: "تسجيل الدخول" }).click();
       await page.waitForURL("**/dashboard");
-      await page.goto(url + "/reports");
+      await page.goto(url + "/admin/reports");
       await ui(
         page.getByRole("heading", { name: "التقارير التفصيلية", exact: true }),
       ).toBeVisible();
@@ -909,7 +909,7 @@ describe.sequential("FIFO and quarterly closing on real PostgreSQL", () => {
         .locator(".sidebar")
         .getByRole("link", { name: "إقفال الأرباح ربع السنوي", exact: true })
         .click();
-      await ui(page).toHaveURL(url + "/quarterly-closing");
+      await ui(page).toHaveURL(url + "/admin/quarterly-closing");
       await ui(
         page.getByRole("heading", {
           name: "إقفال الأرباح ربع السنوي",
@@ -1108,7 +1108,7 @@ describe.sequential("FIFO and quarterly closing on real PostgreSQL", () => {
       // A cashier cannot see the navigation item or open the protected page.
       const denied = await browser.newContext();
       const deniedPage = await denied.newPage();
-      await deniedPage.goto(url + "/quarterly-closing");
+      await deniedPage.goto(url + "/admin/quarterly-closing");
       await deniedPage
         .getByLabel("البريد الإلكتروني")
         .fill("cashier@example.test");
@@ -1117,7 +1117,7 @@ describe.sequential("FIFO and quarterly closing on real PostgreSQL", () => {
         .fill(password);
       await deniedPage.getByRole("button", { name: "تسجيل الدخول" }).click();
       await deniedPage.waitForURL("**/dashboard");
-      await deniedPage.goto(url + "/quarterly-closing");
+      await deniedPage.goto(url + "/admin/quarterly-closing");
       await ui(deniedPage.getByLabel("سنة الإقفال")).toHaveCount(0);
       await ui(
         deniedPage

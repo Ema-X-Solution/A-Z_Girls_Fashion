@@ -116,7 +116,7 @@ describe("40x25 barcode label", () => {
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
-      await page.goto(`${url}/products/barcodes`);
+      await page.goto(`${url}/admin/products/barcodes`);
       const size = page.getByLabel("مقاس الملصق", { exact: true });
       if (before) {
         await size.selectOption("custom");

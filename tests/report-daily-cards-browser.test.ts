@@ -97,7 +97,7 @@ async function openReports(width: number) {
       });
     return route.fulfill({ json: { data: [] } });
   });
-  await page.goto(`${url}/reports`);
+  await page.goto(`${url}/admin/reports`);
   await page.waitForSelector(".management-table tbody tr");
   return { context, page, errors };
 }

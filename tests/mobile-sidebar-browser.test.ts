@@ -29,7 +29,7 @@ async function openShell(theme: string, width = 390) {
     if (path.includes("/reports/detail/")) return route.fulfill({ json: { title: "المبيعات اليومية", total: 0, columns: [], data: [] } });
     return route.fulfill({ json: { data: [] } });
   });
-  await page.goto(`${url}/reports`);
+  await page.goto(`${url}/admin/reports`);
   await page.locator(".brand img").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   return { page, context };
@@ -57,7 +57,7 @@ describe("mobile sidebar without a close icon", () => {
         await ui(page.locator(".sidebar")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 242, 0)");
         if (process.env.SIDEBAR_SHOTS) await page.screenshot({ path: `/downloads/sidebar-no-x-closed-${theme}.png` });
         await toggle.tap();
-        await page.locator('.sidebar a[href="/dashboard"]').last().tap();
+        await page.locator('.sidebar a[href="/admin/dashboard"]').last().tap();
         await ui(page.locator(".sidebar")).not.toHaveClass(/mobile-open/);
         await ui(page.locator(".sidebar-backdrop")).toHaveCount(0);
       } finally { await context.close(); }

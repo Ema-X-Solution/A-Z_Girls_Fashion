@@ -105,7 +105,7 @@ describe("audit names and expense error lifecycle", () => {
         });
         const page = await context.newPage();
         page.setDefaultTimeout(7000);
-        await page.goto(`${url}/expenses`);
+        await page.goto(`${url}/admin/expenses`);
         await page
           .getByRole("button", { name: "تفاصيل ومرفقات", exact: true })
           .click();
@@ -177,7 +177,7 @@ describe("audit names and expense error lifecycle", () => {
           .getByRole("button", { name: "إلغاء", exact: true })
           .click();
         await ui(page.getByRole("alert")).toHaveCount(0);
-        await page.goto(`${url}/audit-logs`);
+        await page.goto(`${url}/admin/audit-logs`);
         await ui(
           page.getByRole("cell", { name: "مدير تجريبي", exact: true }),
         ).toBeVisible();

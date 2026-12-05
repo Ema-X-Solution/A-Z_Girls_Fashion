@@ -98,7 +98,7 @@ describe("settings field guidance", () => {
         });
         const page = await context.newPage();
         page.setDefaultTimeout(7000);
-        await page.goto(`${url}/settings`);
+        await page.goto(`${url}/admin/settings`);
         const days = page.getByLabel("فترة الاسترجاع بالأيام", { exact: true });
         await days.fill(process.env.BEFORE_UI ? "366" : "365");
         await page.getByRole("button", { name: "حفظ", exact: true }).click();

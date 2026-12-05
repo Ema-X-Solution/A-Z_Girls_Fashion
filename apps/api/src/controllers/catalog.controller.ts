@@ -10,6 +10,42 @@ import { internalBarcode } from "../routes/barcodes.js";
 import { productImageAsset } from "../routes/product-images.js";
 import { route, uuid, page, text, hasCosts } from "../utils/http.js";
 import { updateVariantSchema } from "../validators/variant-update.validation.js";
+import { latinSlugCandidates } from "../utils/slug.js";
+
+async function uniqueCategorySlug(tx: Tx, categoryId: string | null, nameEn: string | null, nameAr: string) {
+  for (const candidate of latinSlugCandidates(nameEn || nameAr, nameAr)) {
+    const taken = await tx.category.findFirst({
+      where: { storeSlug: candidate, ...(categoryId ? { NOT: { id: categoryId } } : {}) },
+      select: { id: true },
+    });
+    if (!taken) return candidate;
+  }
+  return `${latinSlugCandidates(nameEn || nameAr, nameAr)[0]}-${Date.now().toString(36)}`;
+}
+
+// Storefront fields on a category: English name, the URL slug and the SEO pair.
+const categoryStoreSchema = z.object({
+  nameEn: z.string().trim().max(120).optional(),
+  storeSlug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9][a-z0-9-]*$/, "الرابط يقبل حروفًا إنجليزية صغيرة وأرقامًا وشرطة فقط.")
+    .optional(),
+  storeTitleAr: z.string().trim().max(200).optional(),
+  storeTitleEn: z.string().trim().max(200).optional(),
+  storeDescAr: z.string().trim().max(500).optional(),
+  storeDescEn: z.string().trim().max(500).optional(),
+});
+
+const cleanStoreFields = (input: z.infer<typeof categoryStoreSchema>) => ({
+  nameEn: input.nameEn?.trim() ? input.nameEn.trim() : null,
+  storeTitleAr: input.storeTitleAr?.trim() ? input.storeTitleAr.trim() : null,
+  storeTitleEn: input.storeTitleEn?.trim() ? input.storeTitleEn.trim() : null,
+  storeDescAr: input.storeDescAr?.trim() ? input.storeDescAr.trim() : null,
+  storeDescEn: input.storeDescEn?.trim() ? input.storeDescEn.trim() : null,
+});
 
 const code = z.string().trim().min(1).max(200).optional();
 
@@ -102,6 +138,7 @@ export const handleGetCategories: RequestHandler = route(async(req,res)=>{
 export const handlePostCategories: RequestHandler = route(async (req, res) => {
     const input = z
       .object({ name: text, parentId: id.optional() })
+      .merge(categoryStoreSchema)
       .parse(req.body);
     const duplicate = await db.category.findFirst({
       where: { name: input.name, parentId: input.parentId ?? null },
@@ -112,11 +149,20 @@ export const handlePostCategories: RequestHandler = route(async (req, res) => {
       "يوجد قسم بنفس الاسم بالفعل. اختر اسمًا مختلفًا.",
       409,
     );
-    res.status(201).json({ data: await db.category.create({ data: input }) });
+    const created = await transaction(async (tx) => {
+      const storeFields = cleanStoreFields(input);
+      const slug =
+        input.storeSlug ?? (await uniqueCategorySlug(tx, null, storeFields.nameEn, input.name));
+      return tx.category.create({
+        data: { name: input.name, parentId: input.parentId, ...storeFields, storeSlug: slug },
+      });
+    });
+    res.status(201).json({ data: created });
   });
 
 export const handlePatchCategoriesById: RequestHandler = route(async (req, res) => {
-    const { name } = z.object({ name: text }).parse(req.body),
+    const input = z.object({ name: text }).merge(categoryStoreSchema).parse(req.body);
+    const { name } = input,
       category = await db.category.findUnique({
         where: { id: uuid(req.params.id) },
       });
@@ -135,7 +181,17 @@ export const handlePatchCategoriesById: RequestHandler = route(async (req, res) 
       409,
     );
     await transaction(async (tx) => {
-      await tx.category.update({ where: { id: category.id }, data: { name } });
+      const storeFields = cleanStoreFields(input);
+      // A slug the owner typed wins. Otherwise the first save fills one in, so every
+      // category always has a Latin link for the sitemap and the product pages.
+      const slug =
+        input.storeSlug ??
+        category.storeSlug ??
+        (await uniqueCategorySlug(tx, category.id, storeFields.nameEn ?? category.nameEn, name));
+      await tx.category.update({
+        where: { id: category.id },
+        data: { name, ...storeFields, storeSlug: slug },
+      });
       await audit(tx, actor(req).id, "CATEGORY_RENAME", category.id, { name });
     });
     res.json({ data: { ok: true } });

@@ -134,7 +134,7 @@ describe("stock count modal and quick-access today card", () => {
   it("shows name, supplier numbers and supplier name instead of VAR codes", async () => {
     const { context, page } = await open(1440, ["OWNER"], []);
     try {
-      await page.goto(`${url}/inventory`);
+      await page.goto(`${url}/admin/inventory`);
       await page.getByRole("button", { name: "جلسات الجرد" }).click();
       await page.getByRole("button", { name: "فتح الجرد" }).click();
       const modal = page.getByRole("dialog");
@@ -167,7 +167,7 @@ describe("stock count modal and quick-access today card", () => {
     const hits: string[] = [];
     const owner = await open(1440, ["OWNER"], hits);
     try {
-      await owner.page.goto(`${url}/quick-access`);
+      await owner.page.goto(`${url}/admin/quick-access`);
       await ui(owner.page.getByTestId("today-sales")).toContainText("3,032.00");
       await ui(owner.page.getByTestId("today-sales")).toContainText("اليوم");
       expect(hits.at(-1)).toBe("/api/reports/today-sales");
@@ -179,14 +179,14 @@ describe("stock count modal and quick-access today card", () => {
     }
     const manager = await open(1440, ["MANAGER"], hits);
     try {
-      await manager.page.goto(`${url}/quick-access`);
+      await manager.page.goto(`${url}/admin/quick-access`);
       await ui(manager.page.getByTestId("today-sales")).toBeVisible();
     } finally {
       await manager.context.close();
     }
     const cashier = await open(1440, ["كاشير"], hits);
     try {
-      await cashier.page.goto(`${url}/quick-access`);
+      await cashier.page.goto(`${url}/admin/quick-access`);
       await ui(
         cashier.page.getByRole("heading", { name: "الوصول السريع" }),
       ).toBeVisible();
@@ -204,7 +204,7 @@ describe("stock count modal and quick-access today card", () => {
         BASE_PERMISSIONS.filter((p) => p !== "sales.today"),
       );
       try {
-        await other.page.goto(`${url}/quick-access`);
+        await other.page.goto(`${url}/admin/quick-access`);
         await ui(other.page.getByTestId("today-sales")).toHaveCount(0);
       } finally {
         await other.context.close();
@@ -218,7 +218,7 @@ describe("stock count modal and quick-access today card", () => {
       );
       try {
         const before = hits.length;
-        await without.page.goto(`${url}/quick-access`);
+        await without.page.goto(`${url}/admin/quick-access`);
         await ui(
           without.page.getByRole("heading", { name: "الوصول السريع" }),
         ).toBeVisible();

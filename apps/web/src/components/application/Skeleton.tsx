@@ -158,7 +158,7 @@ export function AppLoader({
           ))}
         </span>
         <span className="app-loader-logo">
-          <img src="/brand/az-logo.jpg" alt="" />
+          <img src={`${import.meta.env.BASE_URL}brand/az-logo.jpg`} alt="" />
           <span className="app-loader-sheen" />
         </span>
       </div>

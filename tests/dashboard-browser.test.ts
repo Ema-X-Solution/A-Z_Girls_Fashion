@@ -97,7 +97,7 @@ describe("dashboard date filters in the built Arabic UI", () => {
           }
           await route.fulfill({ json: { data } });
         });
-        await page.goto(`${url}/dashboard`);
+        await page.goto(`${url}/admin/dashboard`);
         await ui(page.getByLabel("من تاريخ", { exact: true })).toHaveValue(
           "2026-11-01",
         );
@@ -115,7 +115,7 @@ describe("dashboard date filters in the built Arabic UI", () => {
           return {
             containsDates: !!header.querySelector("input[type=date]"),
             containsSale: [...header.querySelectorAll("a")].some(
-              (a) => a.getAttribute("href") === "/pos",
+              (a) => a.getAttribute("href") === "/admin/pos",
             ),
             width: document.documentElement.scrollWidth,
           };

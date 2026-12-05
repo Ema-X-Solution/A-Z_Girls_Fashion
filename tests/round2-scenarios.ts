@@ -459,7 +459,7 @@ export function registerRound2Tests(get: () => any) {
           const page = await context.newPage();
           const errors: string[] = [];
           page.on("pageerror", (error) => errors.push(error.message));
-          await page.goto(url + "/products");
+          await page.goto(url + "/admin/products");
           await page
             .getByPlaceholder("ابحث بالاسم أو الكود...")
             .fill("منتج اختبار الإصلاحات");
@@ -481,7 +481,7 @@ export function registerRound2Tests(get: () => any) {
             path: "test-results/round2-variant-preserved.png",
           });
           await page.keyboard.press("Escape");
-          await page.goto(url + "/inventory/advanced");
+          await page.goto(url + "/admin/inventory/advanced");
           await page
             .getByRole("row")
             .filter({ hasText: destination.name })
@@ -504,7 +504,7 @@ export function registerRound2Tests(get: () => any) {
             path: "test-results/round2-hold-labels.png",
             fullPage: true,
           });
-          await page.goto(url + "/pos");
+          await page.goto(url + "/admin/pos");
           const scan = page.getByRole("textbox", { name: "مسح الباركود" });
           await scan.fill(variant.barcode);
           await scan.press("Enter");
