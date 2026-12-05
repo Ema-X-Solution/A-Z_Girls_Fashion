@@ -26,7 +26,12 @@ const nextLabel: Record<string, string> = {
   DELIVERED: "تأكيد التسليم",
 };
 const dateText = (v: string) =>
-  new Date(v).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" });
+  new Date(v)
+    .toLocaleString("en-GB", { timeZone: "Africa/Cairo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+    .replace(",", "");
+function DateCell({ value }: { value: string }) {
+  return <span dir="ltr" className="store-date-cell">{dateText(value)}</span>;
+}
 
 function StatusPill({ status }: { status: string }) {
   return <span className={`store-status store-status-${status.toLowerCase()}`}>{orderStatusLabels[status] ?? status}</span>;
@@ -70,20 +75,22 @@ export function StoreOrders() {
           <ErrorState error={query.error} retry={() => query.refetch()} />
         ) : (
           <>
+            <div className="store-table store-table-orders">
             <Table
               rows={rows}
               onRowClick={(r) => setOpen(r.id)}
               columns={[
                 { label: "رقم الطلب", render: (r) => `#${r.number}` },
-                { label: "التاريخ", render: (r) => dateText(r.createdAt) },
-                { label: "العميل", render: (r) => <div><strong>{r.customerName}</strong><small dir="ltr">{r.customerPhone}</small></div> },
+                { label: "التاريخ", render: (r) => <DateCell value={r.createdAt} /> },
+                { label: "العميل", render: (r) => <div className="store-person"><strong>{r.customerName}</strong><small dir="ltr">{r.customerPhone}</small></div> },
                 { label: "المحافظة", render: (r) => r.governorate },
                 { label: "الأصناف", render: (r) => r._count?.items ?? 0 },
                 { label: "الإجمالي", render: (r) => fm(r.total) },
                 { label: "الحالة", render: (r) => <StatusPill status={r.status} /> },
-                { label: "الفاتورة", render: (r) => (r.sale ? `#${r.sale.number}` : "-") },
+                { label: "الفاتورة", render: (r) => (r.sale ? <span className="store-invoice">#{r.sale.number}</span> : <span className="store-muted">-</span>) },
               ]}
             />
+            </div>
             <Pagination
               page={paging.page}
               pageSize={paging.pageSize}
@@ -140,7 +147,7 @@ function OrderDetail({ id }: { id: string }) {
       <div className="store-order-head">
         <strong>طلب #{o.number}</strong>
         <StatusPill status={o.status} />
-        <small>{dateText(o.createdAt)}</small>
+        <small><DateCell value={o.createdAt} /></small>
       </div>
       <section className="pe-section">
         <h3 className="pe-title">العميل والعنوان</h3>

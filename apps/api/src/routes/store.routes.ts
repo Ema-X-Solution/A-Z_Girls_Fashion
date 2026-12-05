@@ -20,3 +20,12 @@ storeRouter.get("/store/orders/:id", can("store.orders.view"), orders.handleGetS
 storeRouter.patch("/store/orders/:id/status", can("store.orders.manage"), orders.handlePatchStoreOrderStatus);
 storeRouter.post("/store/orders/:id/convert", can("store.orders.manage"), can("sales.create"), orders.handleConvertStoreOrder);
 storeRouter.post("/store/orders/:id/cancel", can("store.orders.manage"), orders.handleCancelStoreOrder);
+
+import * as settings from "../controllers/store-settings.controller.js";
+
+storeRouter.get("/store/shipping-zones", can("store.settings.manage"), settings.handleGetShippingZones);
+storeRouter.post("/store/shipping-zones", can("store.settings.manage"), settings.handlePostShippingZone);
+storeRouter.patch("/store/shipping-zones/:id", can("store.settings.manage"), settings.handlePatchShippingZone);
+storeRouter.delete("/store/shipping-zones/:id", can("store.settings.manage"), settings.handleDeleteShippingZone);
+storeRouter.get("/store/settings", can("store.settings.manage"), settings.handleGetStoreSettings);
+storeRouter.put("/store/settings", can("store.settings.manage"), settings.handlePutStoreSettings);

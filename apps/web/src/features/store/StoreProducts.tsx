@@ -97,6 +97,7 @@ export function StoreProducts() {
           <ErrorState error={query.error} retry={() => query.refetch()} />
         ) : (
           <>
+            <div className="store-table store-table-products">
             <Table
               rows={rows}
               columns={[
@@ -115,7 +116,7 @@ export function StoreProducts() {
                 {
                   label: "المنتج",
                   render: (r) => (
-                    <div className="store-cell">
+                    <div className="store-cell store-person">
                       {r.storeImages[0]?.url ? (
                         <img className="store-thumb" src={r.storeImages[0].url} alt="" />
                       ) : (
@@ -168,6 +169,7 @@ export function StoreProducts() {
                 },
               ]}
             />
+            </div>
             <Pagination
               page={paging.page}
               pageSize={paging.pageSize}

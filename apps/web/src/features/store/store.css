@@ -27,3 +27,37 @@
 .store-date { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .store-order-head { display: flex; align-items: center; gap: 12px; font-size: 16px; }
 .store-totals { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 10px; }
+.store-pad { padding: 18px 22px; margin-bottom: 16px; }
+.store-clear { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 4px; }
+
+/* Shared table look for the store pages: fixed columns, single-line cells. */
+.store-table table { table-layout: fixed; width: 100%; }
+.store-table th, .store-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.store-table th { text-align: right; }
+.store-table td small { display: block; font-size: 11.5px; color: #8b8f96; margin-top: 2px; }
+.store-person { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.store-person strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.store-person small { margin: 0; }
+.store-cell.store-person { flex-direction: row; align-items: center; gap: 10px; }
+.store-cell.store-person > div { min-width: 0; display: flex; flex-direction: column; }
+.store-status { white-space: nowrap; }
+.store-invoice { font-weight: 700; color: #c9a96e; font-variant-numeric: tabular-nums; }
+.store-muted { color: #8b8f96; }
+.store-table-orders th:nth-child(1) { width: 9%; }
+.store-table-orders th:nth-child(2) { width: 17%; }
+.store-table-orders th:nth-child(3) { width: 21%; }
+.store-table-orders th:nth-child(4) { width: 12%; }
+.store-table-orders th:nth-child(5) { width: 8%; }
+.store-table-orders th:nth-child(6) { width: 13%; }
+.store-table-orders th:nth-child(7) { width: 12%; }
+.store-table-orders th:nth-child(8) { width: 8%; }
+.store-table-orders td:nth-child(7), .store-table-orders td:nth-child(8) { text-align: right; }
+.store-table-products th:nth-child(1) { width: 5%; }
+.store-table-products th:nth-child(2) { width: 30%; }
+.store-table-products th:nth-child(3) { width: 14%; }
+.store-table-products th:nth-child(4) { width: 16%; }
+.store-table-products th:nth-child(5) { width: 8%; }
+.store-table-products th:nth-child(6) { width: 13%; }
+.store-table-products th:nth-child(7) { width: 14%; }
+.store-date-cell { display: inline-block; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.store-clear input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; flex: none; }

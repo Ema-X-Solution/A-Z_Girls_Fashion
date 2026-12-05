@@ -115,6 +115,18 @@ export const nav = [
     permission: "store.orders.view",
     icon: Receipt,
   },
+  {
+    path: "/store/shipping",
+    title: "مناطق الشحن",
+    permission: "store.settings.manage",
+    icon: Truck,
+  },
+  {
+    path: "/store/settings",
+    title: "إعدادات المتجر",
+    permission: "store.settings.manage",
+    icon: Settings,
+  },
   { path: "/users", title: ar.users, permission: "users.manage", icon: Users },
   {
     path: "/roles",
@@ -176,7 +188,7 @@ export const navGroups = [
     id: "store",
     title: "المتجر",
     icon: Store,
-    paths: ["/store/products", "/store/orders"],
+    paths: ["/store/products", "/store/orders", "/store/shipping", "/store/settings"],
   },
   {
     id: "admin",
