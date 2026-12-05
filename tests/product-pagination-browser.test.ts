@@ -297,7 +297,7 @@ describe("unified product pagination", () => {
             ["users","users"],
             ["audit-logs","audit"],
         ]) {
-          await page.goto(`http://127.0.0.1:5173/admin/admin/${route}`);
+          await page.goto(`http://127.0.0.1:5173/admin/${route}`);
           await ui(nav).toBeVisible();
           if (await nav.count()) {
             await nav.scrollIntoViewIfNeeded();

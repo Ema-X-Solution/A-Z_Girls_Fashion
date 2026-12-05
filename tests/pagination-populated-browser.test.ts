@@ -249,7 +249,7 @@ describe("populated local pagination evidence", () => {
         ["audit-logs", "audit"],
       ]) {
         resetRateLimit();
-        await page.goto(`http://127.0.0.1:5173/admin/admin/${route}`);
+        await page.goto(`http://127.0.0.1:5173/admin/${route}`);
         const nav = page.getByRole("navigation", {
           name: "التنقل بين الصفحات",
         });
@@ -313,7 +313,7 @@ describe("populated local pagination evidence", () => {
       await capture("holds");
       for (const route of ["users", "roles", "shifts"]) {
         resetRateLimit();
-        await page.goto(`http://127.0.0.1:5173/admin/admin/${route}`);
+        await page.goto(`http://127.0.0.1:5173/admin/${route}`);
         await capture(route);
       }
       resetRateLimit();
