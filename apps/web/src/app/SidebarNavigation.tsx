@@ -123,7 +123,7 @@ export const nav = [
   },
   {
     path: "/store/settings",
-    title: "إعدادات المتجر",
+    title: "إعدادات المتجر الإلكتروني",
     permission: "store.settings.manage",
     icon: Settings,
   },
