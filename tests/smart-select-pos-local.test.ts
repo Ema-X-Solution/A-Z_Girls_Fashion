@@ -219,7 +219,7 @@ async function mount({
     });
   });
   h.page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
-  await h.page.goto(url + "/pos");
+  await h.page.goto(url + "/admin/pos");
   await ui(h.page.locator(".catalog-item").first())
     .toBeVisible()
     .catch(async (e) => {

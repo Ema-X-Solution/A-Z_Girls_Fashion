@@ -100,7 +100,7 @@ try {
   );
   if (
     !existsSync("apps/api/dist/server.js") ||
-    !existsSync("apps/web/dist/index.html")
+    !existsSync("apps/web/dist/admin/index.html")
   )
     throw new Error("Run npm run build before starting the local application");
   db = (await import("../apps/api/dist/lib/db.js")).db;
@@ -151,7 +151,7 @@ try {
   );
   const health = await globalThis.fetch(`${url}/api/health`);
   if (!health.ok) throw new Error("API health check failed");
-  const access = `URL: ${url}\nEmail: ${config.ownerEmail}\nPassword: ${config.ownerPassword}\n`;
+  const access = `URL: ${url}/admin/\nEmail: ${config.ownerEmail}\nPassword: ${config.ownerPassword}\n`;
   writeFileSync(resolve(directory, "access.txt"), access, { mode: 0o600 });
   console.log(`\nLOCAL APPLICATION READY\n${access}`);
 } catch (error) {

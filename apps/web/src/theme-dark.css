@@ -397,6 +397,13 @@
   border-bottom-color: var(--az-border);
 }
 [data-theme="dark"] .settings-panel .loyalty-enable {
+[data-theme="dark"] .settings-panel .entry-form .form-section {
+  border-top-color: var(--az-border-strong);
+  color: var(--az-gold-bright);
+}
+[data-theme="dark"] .field-switch .switch-copy small {
+  color: var(--az-muted);
+}
   color: var(--az-text);
 }
 [data-theme="dark"] .logo-settings p {

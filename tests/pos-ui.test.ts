@@ -203,7 +203,7 @@ async function mount({
     await route.fulfill({ status: 200, json: { data } });
   });
   h.page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
-  await h.page.goto(url + "/pos");
+  await h.page.goto(url + "/admin/pos");
   await ui(h.page.locator(".catalog-item").first())
     .toBeVisible()
     .catch(async (e) => {
@@ -355,7 +355,7 @@ describe("POS desktop and RTL mobile regression", () => {
       }
       return route.fallback();
     });
-    await h.page.goto(url + "/shifts");
+    await h.page.goto(url + "/admin/shifts");
     await h.page
       .getByRole("button", { name: "فتح وردية", exact: true })
       .click();
@@ -389,7 +389,7 @@ describe("POS desktop and RTL mobile regression", () => {
         json: { title: "TEST تقرير", data: [], columns: [], total: 10001 },
       }),
     );
-    await h.page.goto(url + "/reports");
+    await h.page.goto(url + "/admin/reports");
     await ui(h.page.getByRole("alert")).toContainText("10,000");
     for (const text of ["تصدير Excel", "تصدير PDF"]) {
       const link = h.page.getByText(text, { exact: true });

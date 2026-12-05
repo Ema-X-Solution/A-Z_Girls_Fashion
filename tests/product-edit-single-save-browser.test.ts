@@ -67,7 +67,7 @@ it("product edit modal: one save button for info and optional variant change", a
     await route.fulfill({ json: { data } });
   });
   try {
-    await page.goto(`${url}/products`);
+    await page.goto(`${url}/admin/products`);
     await page.getByRole("button", { name: "التفاصيل", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await ui(dialog.locator("button.form-submit")).toHaveCount(1);

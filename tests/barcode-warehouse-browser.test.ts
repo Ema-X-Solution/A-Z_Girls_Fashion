@@ -30,7 +30,7 @@ it.each([1440, 390])("warehouse filter uses selected balances, includes zero and
     await route.fulfill({json:{data}});
   });
   try {
-    await page.goto(`${url}/products/barcodes`);
+    await page.goto(`${url}/admin/products/barcodes`);
     const all=page.getByRole("checkbox",{name:"اختيار كل الظاهر في الصفحة",exact:true});
     const qty=(i:number)=>page.getByRole("spinbutton",{name:`عدد ملصقات VAR-${i}`,exact:true});
     await all.check();await ui(qty(1)).toHaveValue("12");

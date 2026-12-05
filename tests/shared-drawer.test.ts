@@ -361,14 +361,14 @@ describe.sequential(
       const page = await ctx.newPage();
       await mkdir("test-results/shared-drawer", { recursive: true });
       try {
-        await page.goto(url + "/login");
+        await page.goto(url + "/admin/login");
         await page.getByLabel("البريد الإلكتروني").fill("owner@example.test");
         await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
         await page
           .getByRole("button", { name: "تسجيل الدخول", exact: true })
           .click();
         await page.waitForURL((u) => !u.pathname.includes("login"));
-        await page.goto(url + "/pos");
+        await page.goto(url + "/admin/pos");
         const select = page.getByLabel("اسم الكاشير", { exact: true });
         await ui(select).toHaveCount(0);
         await page.screenshot({
@@ -377,7 +377,7 @@ describe.sequential(
         });
         await page.reload();
         await ui(select).toHaveCount(0);
-        await page.goto(url + "/shifts");
+        await page.goto(url + "/admin/shifts");
         await page
           .getByRole("button", { name: "إغلاق الوردية", exact: true })
           .click();
@@ -417,7 +417,7 @@ describe.sequential(
         await page.route("**/api/shifts/current", (route) =>
           route.fulfill({ json: { data: null } }),
         );
-        await page.goto(url + "/shifts");
+        await page.goto(url + "/admin/shifts");
         await page
           .getByRole("button", { name: "فتح وردية", exact: true })
           .click();
@@ -443,7 +443,7 @@ describe.sequential(
         });
         await send(owner, `/shifts/${shift.id}/reopen`, {});
 
-        await page.goto(url + "/sales");
+        await page.goto(url + "/admin/sales");
         await page
           .getByRole("button", { name: "عرض الفاتورة", exact: true })
           .first()
@@ -452,7 +452,7 @@ describe.sequential(
           path: "test-results/shared-drawer/10-selected-cashier-receipt.png",
           fullPage: true,
         });
-        await page.goto(url + "/audit-logs");
+        await page.goto(url + "/admin/audit-logs");
         await ui(
           page.getByText("الكاشير على الفاتورة", { exact: true }),
         ).toBeVisible();
@@ -460,7 +460,7 @@ describe.sequential(
           path: "test-results/shared-drawer/11-cashier-audit.png",
           fullPage: true,
         });
-        await page.goto(url + "/reports");
+        await page.goto(url + "/admin/reports");
         await page
           .getByLabel("نوع التقرير", { exact: true })
           .selectOption("cashier");
@@ -476,7 +476,7 @@ describe.sequential(
           fullPage: true,
         });
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(url + "/settings");
+        await page.goto(url + "/admin/settings");
         await ui(
           page.getByLabel("عمولة الكاشير (%)", { exact: true }),
         ).toBeVisible();
@@ -491,7 +491,7 @@ describe.sequential(
           where: { id: { in: [a.user.id, b.user.id] } },
           data: { active: false },
         });
-        await page.goto(url + "/pos");
+        await page.goto(url + "/admin/pos");
         await ui(page.getByLabel("اسم الكاشير", { exact: true })).toHaveCount(
           0,
         );
@@ -770,14 +770,14 @@ describe.sequential(
       });
       const page = await ctx.newPage();
       try {
-        await page.goto(url + "/login");
+        await page.goto(url + "/admin/login");
         await page.getByLabel("البريد الإلكتروني").fill("owner@example.test");
         await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
         await page
           .getByRole("button", { name: "تسجيل الدخول", exact: true })
           .click();
         await page.waitForURL((u) => !u.pathname.includes("login"));
-        await page.goto(url + "/reports");
+        await page.goto(url + "/admin/reports");
         await page
           .getByLabel("نوع التقرير", { exact: true })
           .selectOption("cashier");
@@ -851,13 +851,13 @@ describe.sequential(
           })
         ).newPage();
         const openReceipt = async () => {
-          await page.goto(url + "/sales");
+          await page.goto(url + "/admin/sales");
           await page
             .getByRole("button", { name: "عرض الفاتورة", exact: true })
             .first()
             .click();
         };
-        await page.goto(url + "/login");
+        await page.goto(url + "/admin/login");
         await page.getByLabel("البريد الإلكتروني").fill("owner@example.test");
         await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
         await page

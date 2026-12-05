@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, ShoppingBag, ScanBarcode, Boxes, Truck, Users, Receipt, Wallet, ChartNoAxesCombined, Settings, ShieldCheck, Printer, History, ChevronDown, Zap } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, ScanBarcode, Boxes, Truck, Users, Receipt, Wallet, ChartNoAxesCombined, Settings, ShieldCheck, Printer, History, ChevronDown, Zap, Store, FileText } from "lucide-react";
 import { ar } from "../i18n";
 
 export const nav = [
@@ -103,6 +103,42 @@ export const nav = [
     icon: ChartNoAxesCombined,
   },
   { path: "/quarterly-closing", title: "إقفال الأرباح ربع السنوي", permission: "reports.profit", icon: Wallet },
+  {
+    path: "/store/products",
+    title: "منتجات المتجر",
+    permission: "store.products.manage",
+    icon: Store,
+  },
+  {
+    path: "/store/orders",
+    title: "طلبات المتجر",
+    permission: "store.orders.view",
+    icon: Receipt,
+  },
+  {
+    path: "/store/shipping",
+    title: "مناطق الشحن",
+    permission: "store.settings.manage",
+    icon: Truck,
+  },
+  {
+    path: "/store/reports",
+    title: "تقارير المتجر",
+    permission: "store.reports.view",
+    icon: ChartNoAxesCombined,
+  },
+  {
+    path: "/store/pages",
+    title: "صفحات المتجر",
+    permission: "store.settings.manage",
+    icon: FileText,
+  },
+  {
+    path: "/store/settings",
+    title: "إعدادات المتجر الإلكتروني",
+    permission: "store.settings.manage",
+    icon: Settings,
+  },
   { path: "/users", title: ar.users, permission: "users.manage", icon: Users },
   {
     path: "/roles",
@@ -159,6 +195,12 @@ export const navGroups = [
     title: "المالية والتقارير",
     icon: ChartNoAxesCombined,
     paths: ["/shifts", "/expenses", "/reports", "/quarterly-closing"],
+  },
+  {
+    id: "store",
+    title: "المتجر",
+    icon: Store,
+    paths: ["/store/products", "/store/orders", "/store/shipping", "/store/pages", "/store/settings"],
   },
   {
     id: "admin",

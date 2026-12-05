@@ -117,7 +117,7 @@ async function openProducts(width: number, theme: "light" | "dark") {
     }
     return route.fulfill({ json: { data: [] } });
   });
-  await page.goto(`${url}/products`);
+  await page.goto(`${url}/admin/products`);
   await ui(page.getByRole("columnheader", { name: "المنتج", exact: true })).toBeVisible();
   return page;
 }

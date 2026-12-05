@@ -29,7 +29,7 @@ it.each([1440, 390])("product create/edit primary supplier at %spx", async (widt
     await route.fulfill({ json: { data } });
   });
   try {
-    await page.goto(`${url}/products`); await page.getByRole("button", { name: "إضافة منتج", exact: true }).click();
+    await page.goto(`${url}/admin/products`); await page.getByRole("button", { name: "إضافة منتج", exact: true }).click();
     await pickSmartOption(page, "المورد الأساسي", supplier.name);
     await page.screenshot({ path: `test-results/supplier-feature/product-create-${width}.png`, fullPage: true });
     const dialog = page.getByRole("dialog");

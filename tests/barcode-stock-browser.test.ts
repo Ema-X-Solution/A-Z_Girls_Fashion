@@ -32,7 +32,7 @@ it("defaults to net stock, skips zero/negative quantities, keeps edits and enfor
     await route.fulfill({ json: { data } });
   });
   try {
-    await page.goto(`${url}/products/barcodes`);
+    await page.goto(`${url}/admin/products/barcodes`);
     const pick = (i: number) => page.getByRole("checkbox", { name: `اختيار VAR-${i}`, exact: true });
     const qty = (i: number) => page.getByRole("spinbutton", { name: `عدد ملصقات VAR-${i}`, exact: true });
     const prepare = page.getByRole("button", { name: "معاينة الملصقات", exact: true });
@@ -51,14 +51,14 @@ it("defaults to net stock, skips zero/negative quantities, keeps edits and enfor
     await pick(4).uncheck(); await qty(2).fill("2"); await prepare.click();
     await ui(page.locator(".barcode-preview .retail-label")).toHaveCount(9);
     expect(printed).toEqual([{ variantId: "1", quantity: 7 }, { variantId: "2", quantity: 2 }]);
-    await page.goto(`${url}/products/barcodes?receiptId=receipt`);
+    await page.goto(`${url}/admin/products/barcodes?receiptId=receipt`);
     await ui(qty(1)).toHaveValue("3");
     await page.getByRole("checkbox", { name: "اختيار كل الظاهر في الصفحة", exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "اختيار كل الظاهر في الصفحة", exact: true }).check();
     await ui(qty(1)).toHaveValue("3"); await prepare.click();
     await ui(page.locator(".barcode-preview .retail-label")).toHaveCount(3);
     many = true;
-    await page.goto(`${url}/products/barcodes`);
+    await page.goto(`${url}/admin/products/barcodes`);
     await page.getByRole("checkbox", { name: "اختيار كل الظاهر في الصفحة", exact: true }).check();
     await ui(prepare).toBeDisabled();
     await ui(page.getByRole("alert")).toContainText("101");

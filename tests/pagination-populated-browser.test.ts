@@ -249,7 +249,7 @@ describe("populated local pagination evidence", () => {
         ["audit-logs", "audit"],
       ]) {
         resetRateLimit();
-        await page.goto(`http://127.0.0.1:5173/${route}`);
+        await page.goto(`http://127.0.0.1:5173/admin/${route}`);
         const nav = page.getByRole("navigation", {
           name: "التنقل بين الصفحات",
         });
@@ -301,23 +301,23 @@ describe("populated local pagination evidence", () => {
         ["التحويلات والتالف والتسويات", "stock-documents"],
       ]) {
         resetRateLimit();
-        await page.goto("http://127.0.0.1:5173/inventory");
+        await page.goto("http://127.0.0.1:5173/admin/inventory");
         await page.getByRole("button", { name: tab, exact: true }).click();
         await capture(name);
       }
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/inventory/advanced");
+      await page.goto("http://127.0.0.1:5173/admin/inventory/advanced");
       await page
         .getByRole("button", { name: "المخزون المحجور", exact: true })
         .click();
       await capture("holds");
       for (const route of ["users", "roles", "shifts"]) {
         resetRateLimit();
-        await page.goto(`http://127.0.0.1:5173/${route}`);
+        await page.goto(`http://127.0.0.1:5173/admin/${route}`);
         await capture(route);
       }
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/administration");
+      await page.goto("http://127.0.0.1:5173/admin/administration");
       await page
         .getByRole("button", { name: "عرض المخازن والأجهزة", exact: true })
         .first()
@@ -349,13 +349,13 @@ describe("populated local pagination evidence", () => {
         .click();
       await capture("sessions");
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/expenses");
+      await page.goto("http://127.0.0.1:5173/admin/expenses");
       await page
         .getByRole("button", { name: "تصنيفات المصروفات", exact: true })
         .click();
       await capture("expense-categories");
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/reports");
+      await page.goto("http://127.0.0.1:5173/admin/reports");
       await page
         .getByLabel("نوع التقرير", { exact: true })
         .selectOption("movements");
@@ -367,12 +367,12 @@ describe("populated local pagination evidence", () => {
         ["مرتجعات المشتريات", "supplier-returns"],
       ]) {
         resetRateLimit();
-        await page.goto(`http://127.0.0.1:5173/suppliers/${supplier.id}`);
+        await page.goto(`http://127.0.0.1:5173/admin/suppliers/${supplier.id}`);
         await page.getByRole("button", { name: tab, exact: true }).click();
         await capture(name);
       }
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/customers");
+      await page.goto("http://127.0.0.1:5173/admin/customers");
       const customer = await db.customer.findFirstOrThrow();
       await page.getByRole("textbox", { name: /بحث/ }).fill(customer.phone);
       await page
@@ -401,7 +401,7 @@ describe("populated local pagination evidence", () => {
       await capture("customer-returns", historyNav.last());
 
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/products");
+      await page.goto("http://127.0.0.1:5173/admin/products");
       await page
         .getByRole("button", { name: "أرشيف المنتجات", exact: true })
         .click();
@@ -421,7 +421,7 @@ describe("populated local pagination evidence", () => {
           .getByRole("navigation", { name: "التنقل بين الصفحات" }),
       );
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/promotions");
+      await page.goto("http://127.0.0.1:5173/admin/promotions");
       await page
         .getByRole("button", { name: "إضافة عرض", exact: true })
         .click();
@@ -435,7 +435,7 @@ describe("populated local pagination evidence", () => {
           .getByRole("navigation", { name: "التنقل بين الصفحات" }),
       );
       resetRateLimit();
-      await page.goto("http://127.0.0.1:5173/pos");
+      await page.goto("http://127.0.0.1:5173/admin/pos");
       await ui(
         page.locator(".pos-catalog .list-pagination .pagination-range"),
       ).toContainText("157");

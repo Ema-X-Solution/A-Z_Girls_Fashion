@@ -139,7 +139,7 @@ describe("persistent Arabic save failures", () => {
         });
         const page = await context.newPage();
         page.setDefaultTimeout(5000);
-        await page.goto(`${url}/roles`);
+        await page.goto(`${url}/admin/roles`);
         await page
           .getByRole("button", { name: "دور جديد", exact: true })
           .click();
@@ -173,7 +173,7 @@ describe("persistent Arabic save failures", () => {
           .getByRole("button", { name: "دور جديد", exact: true })
           .click();
         await ui(dialog.getByRole("alert")).toHaveCount(0);
-        await page.goto(`${url}/customers`);
+        await page.goto(`${url}/admin/customers`);
         await page.getByRole("button", { name: "إضافة", exact: true }).click();
         const customer = page.getByRole("dialog", {
           name: "إضافة",
@@ -214,7 +214,7 @@ describe("persistent Arabic save failures", () => {
         await page.screenshot({
           path: `test-results/save-errors/after-discount-${width}.png`,
         });
-        await page.goto(`${url}/discount-approvals`);
+        await page.goto(`${url}/admin/discount-approvals`);
         await page
           .getByRole("button", { name: "مراجعة الطلب", exact: true })
           .click();

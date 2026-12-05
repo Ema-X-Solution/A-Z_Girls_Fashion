@@ -237,7 +237,7 @@ describe("unified product pagination", () => {
         await gate;
         await route.continue();
       });
-      await page.goto("http://127.0.0.1:5173/products");
+      await page.goto("http://127.0.0.1:5173/admin/products");
       await ui(
         page.getByRole("status", { name: "جارٍ تحميل المنتجات", exact: true }),
       ).toBeVisible();
@@ -297,7 +297,7 @@ describe("unified product pagination", () => {
             ["users","users"],
             ["audit-logs","audit"],
         ]) {
-          await page.goto(`http://127.0.0.1:5173/${route}`);
+          await page.goto(`http://127.0.0.1:5173/admin/${route}`);
           await ui(nav).toBeVisible();
           if (await nav.count()) {
             await nav.scrollIntoViewIfNeeded();
@@ -307,7 +307,7 @@ describe("unified product pagination", () => {
           }
         }
       }
-      await page.goto("http://127.0.0.1:5173/products?page=99&pageSize=25");
+      await page.goto("http://127.0.0.1:5173/admin/products?page=99&pageSize=25");
       await ui(nav.getByText("151–157 من 157 منتج")).toBeVisible();
       gate = new Promise<void>((resolve) => {
         release = resolve;
@@ -316,7 +316,7 @@ describe("unified product pagination", () => {
         await gate;
         await route.continue();
       });
-      await page.goto("http://127.0.0.1:5173/products/barcodes");
+      await page.goto("http://127.0.0.1:5173/admin/products/barcodes");
       await ui(
         page.getByRole("status", {
           name: "جارٍ تحميل منتجات الباركود",

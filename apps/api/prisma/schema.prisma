@@ -119,6 +119,14 @@ model CashMovement {
 model Category {
   id String @id @default(uuid()) @db.Uuid
   name String
+  // Online store copy of the category: an English name for the storefront and the
+  // SEO fields that go into the page title, description and share preview.
+  nameEn String?
+  storeSlug String? @unique
+  storeTitleAr String?
+  storeTitleEn String?
+  storeDescAr String?
+  storeDescEn String?
   archivedAt DateTime?
   parentId String? @db.Uuid
   parent Category? @relation("CategoryTree",fields:[parentId], references:[id])
@@ -148,6 +156,20 @@ model Product {
   createdBy String @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Online store (phase 1). Every product stays hidden until the owner shows it.
+  storeVisible Boolean @default(false)
+  storeSlug String? @unique
+  storeTitleAr String?
+  storeTitleEn String?
+  storeDescAr String?
+  storeDescEn String?
+  storePrice Decimal? @db.Decimal(18,2)
+  compareAtPrice Decimal? @db.Decimal(18,2)
+  weightGrams Int?
+  lengthCm Decimal? @db.Decimal(8,2)
+  widthCm Decimal? @db.Decimal(8,2)
+  heightCm Decimal? @db.Decimal(8,2)
+  storeImages ProductImage[]
   category Category @relation(fields:[categoryId], references:[id])
   brand Brand? @relation(fields:[brandId], references:[id])
   primarySupplier Supplier? @relation(fields:[primarySupplierId], references:[id], onDelete: SetNull)
@@ -175,6 +197,7 @@ model ProductVariant {
   saleItems SaleItem[]
   purchaseItems PurchaseOrderItem[]
   countItems StockCountItem[]
+  storeOrderItems StoreOrderItem[]
 }
 model StockBalance {
   variantId String @db.Uuid
@@ -376,6 +399,8 @@ model Customer {
   notes String @default("")
   createdAt DateTime @default(now())
   sales Sale[]
+  addresses CustomerAddress[]
+  storeOrders StoreOrder[]
   loyaltyAccount LoyaltyAccount?
   loyaltyLots LoyaltyLot[]
   loyaltyEntries LoyaltyEntry[]
@@ -450,6 +475,7 @@ model Sale {
   payments SalePayment[]
   returns SaleReturn[]
   replacementExchange Exchange?
+  storeOrder StoreOrder?
   @@index([createdAt])
   @@index([userId,createdAt])
   @@index([customerId,createdAt])
@@ -723,4 +749,138 @@ model AccountingClose {
  createdBy String @db.Uuid
  createdAt DateTime @default(now())
  @@unique([startsAt,endsAt])
+}
+
+model ProductImage {
+  id String @id @default(uuid()) @db.Uuid
+  productId String @db.Uuid
+  url String
+  position Int @default(0)
+  color String @default("")
+  createdAt DateTime @default(now())
+  product Product @relation(fields:[productId], references:[id], onDelete: Cascade)
+  @@index([productId, position])
+}
+
+model CustomerAddress {
+  id String @id @default(uuid()) @db.Uuid
+  customerId String @db.Uuid
+  governorate String
+  address String
+  phone String
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+  customer Customer @relation(fields:[customerId], references:[id], onDelete: Cascade)
+  @@index([customerId])
+}
+
+model ShippingZone {
+  id String @id @default(uuid()) @db.Uuid
+  governorate String @unique
+  fee Decimal @default(0) @db.Decimal(18,2)
+  freeOver Decimal? @db.Decimal(18,2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum StoreOrderStatus {
+  NEW
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model StoreOrder {
+  id String @id @default(uuid()) @db.Uuid
+  number BigInt @unique @default(autoincrement())
+  customerId String? @db.Uuid
+  customerName String
+  customerPhone String
+  governorate String
+  address String
+  notes String @default("")
+  subtotal Decimal @db.Decimal(18,2)
+  shipping Decimal @default(0) @db.Decimal(18,2)
+  discount Decimal @default(0) @db.Decimal(18,2)
+  total Decimal @db.Decimal(18,2)
+  status StoreOrderStatus @default(NEW)
+  paymentMethod String @default("PAYMOB")
+  paymobOrderId String?
+  paymobTransactionId String?
+  paidAt DateTime?
+  saleId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  customer Customer? @relation(fields:[customerId], references:[id], onDelete: SetNull)
+  sale Sale? @relation(fields:[saleId], references:[id], onDelete: SetNull)
+  items StoreOrderItem[]
+  @@index([status, createdAt])
+  @@index([customerPhone])
+}
+
+model StoreOrderItem {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @db.Uuid
+  variantId String @db.Uuid
+  name String
+  sku String @default("")
+  size String @default("")
+  color String @default("")
+  quantity Int
+  unitPrice Decimal @db.Decimal(18,2)
+  total Decimal @db.Decimal(18,2)
+  order StoreOrder @relation(fields:[orderId], references:[id], onDelete: Cascade)
+  variant ProductVariant @relation(fields:[variantId], references:[id])
+  @@index([orderId])
+}
+
+// Single row (id = "default") holding the store's Paymob keys and general settings.
+model StoreSettings {
+  id String @id @default("default")
+  storeName String @default("A&Z Girls Fashion")
+  supportPhone String @default("")
+  supportEmail String @default("")
+  onlinePaymentEnabled Boolean @default(true)
+  cashOnDeliveryEnabled Boolean @default(false)
+  paymobApiKey String @default("")
+  paymobIntegrationId String @default("")
+  paymobIframeId String @default("")
+  paymobHmacSecret String @default("")
+  paymobWebhookUrl String @default("")
+  // The warehouses the online store sells from, in the owner's order. Availability
+  // is the sum across them only, never every location.
+  storeLocationIds String[] @default([])
+  // Contact and social links shown on the contact page and in the footer: [{ kind, label, url }].
+  socialLinks Json @default("[]")
+  updatedAt DateTime @updatedAt
+}
+
+// The store's own pages (privacy, terms, returns, shipping, FAQ, contact). The owner
+// edits the texts in both languages from the dashboard; the storefront only reads them.
+model StorePage {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  // "doc" renders sections as headings and paragraphs, "faq" as question and answer.
+  kind String @default("doc")
+  titleAr String @default("")
+  titleEn String @default("")
+  introAr String @default("")
+  introEn String @default("")
+  published Boolean @default(true)
+  position Int @default(0)
+  sections StorePageSection[]
+  updatedAt DateTime @updatedAt
+}
+
+model StorePageSection {
+  id String @id @default(uuid()) @db.Uuid
+  pageId String @db.Uuid
+  page StorePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  position Int @default(0)
+  titleAr String @default("")
+  titleEn String @default("")
+  bodyAr String @default("")
+  bodyEn String @default("")
+  @@index([pageId, position])
 }

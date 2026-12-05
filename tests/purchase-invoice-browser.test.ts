@@ -85,7 +85,7 @@ describe("purchase invoice preview", () => {
         const page = await context.newPage();
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
-        await page.goto(`${url}/purchases`);
+        await page.goto(`${url}/admin/purchases`);
         await page
           .getByRole("button", { name: "معاينة الفاتورة", exact: true })
           .click();

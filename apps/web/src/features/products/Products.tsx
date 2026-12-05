@@ -39,6 +39,7 @@ import {
   Table,
 } from "../../components/application/Primitives";
 import { EntryForm, simple } from "../../components/application/EntryForm";
+import { StoreProductSection } from "../store/StoreProducts";
 import "./products.css";
 import { type Row } from "../../app/types";
 
@@ -76,7 +77,8 @@ export function Products() {
     create = useAllowed("products.create"),
     edit = useAllowed("products.update"),
     changePrice = useAllowed("products.change_price"),
-    archive = useAllowed("products.archive");
+    archive = useAllowed("products.archive"),
+    canStore = useAllowed("store.products.manage");
   const [catFormKey, setCatFormKey] = useState(0);
   // Count badge for the tab the table query is not currently showing.
   const otherTabCount = useData(
@@ -877,6 +879,12 @@ export function Products() {
                     );
                   }}
                 />
+              </section>
+            )}
+            {canStore && (
+              <section className="pe-section pe-store">
+                <h3 className="pe-title">المتجر</h3>
+                <StoreProductSection productId={selected.id} />
               </section>
             )}
           </div>

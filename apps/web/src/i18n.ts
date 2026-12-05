@@ -159,4 +159,9 @@ export const permissionLabels: Record<string, { label: string; group: string }> 
   "roles.manage": { label: "إدارة الأدوار والصلاحيات", group: "إدارة النظام" },
   "settings.manage": { label: "إدارة إعدادات المتجر والفروع", group: "إدارة النظام" },
   "audit.view": { label: "عرض سجل تدقيق العمليات", group: "إدارة النظام" },
+  "store.products.manage": { label: "إدارة بيانات المتجر الإلكتروني للمنتجات", group: "المتجر" },
+  "store.orders.view": { label: "عرض طلبات المتجر", group: "المتجر" },
+  "store.orders.manage": { label: "إدارة طلبات المتجر (الحالة والإلغاء)", group: "المتجر" },
+  "store.settings.manage": { label: "إعدادات المتجر (الشحن ومفاتيح Paymob)", group: "المتجر" },
+  "store.reports.view": { label: "تقارير المتجر", group: "المتجر" },
 };

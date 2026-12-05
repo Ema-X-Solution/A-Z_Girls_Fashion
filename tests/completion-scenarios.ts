@@ -741,7 +741,7 @@ export function registerCompletionTests(get: () => any) {
           errors.push(e.message);
           console.info("Completion browser error: " + e.message);
         });
-        await page.goto(url + "/expenses");
+        await page.goto(url + "/admin/expenses");
         await browserExpect(
           page.getByRole("heading", { name: "المصروفات", exact: true }),
         ).toBeVisible();
@@ -767,7 +767,7 @@ export function registerCompletionTests(get: () => any) {
           path: "test-results/completion-expenses.png",
           fullPage: true,
         });
-        await page.goto(url + "/administration");
+        await page.goto(url + "/admin/administration");
         await browserExpect(
           page.getByRole("heading", {
             name: "الفروع والأجهزة والجلسات",
@@ -784,7 +784,7 @@ export function registerCompletionTests(get: () => any) {
           path: "test-results/completion-sessions.png",
           fullPage: true,
         });
-        await page.goto(url + "/reports");
+        await page.goto(url + "/admin/reports");
         await page
           .getByLabel("نوع التقرير", { exact: true })
           .selectOption("expenses");
@@ -809,7 +809,7 @@ export function registerCompletionTests(get: () => any) {
             .subarray(0, 5)
             .toString(),
         ).toBe("%PDF-");
-        await page.goto(url + "/inventory/advanced");
+        await page.goto(url + "/admin/inventory/advanced");
         await page
           .getByRole("button", { name: "شحنة تحويل جديدة", exact: true })
           .click();
@@ -838,7 +838,7 @@ export function registerCompletionTests(get: () => any) {
           path: "test-results/completion-shipments.png",
           fullPage: true,
         });
-        await page.goto(url + "/pos");
+        await page.goto(url + "/admin/pos");
         await page
           .getByRole("textbox", { name: "مسح الباركود", exact: true })
           .fill(f.variant.barcode);

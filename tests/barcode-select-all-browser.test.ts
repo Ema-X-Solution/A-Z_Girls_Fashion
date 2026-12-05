@@ -25,7 +25,7 @@ it("selects only visible active variants, retains quantities/off-page choices an
     await route.fulfill({ json: { data } });
   });
   try {
-    await page.goto(`${url}/products/barcodes`);
+    await page.goto(`${url}/admin/products/barcodes`);
     const all = page.getByRole("checkbox", { name: "اختيار كل الظاهر في الصفحة", exact: true });
     const one = page.getByRole("checkbox", { name: "اختيار VAR-1", exact: true });
     await ui(all).not.toBeChecked();

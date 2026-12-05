@@ -150,3 +150,15 @@ The POS validates the checkout fields and refreshes the server quote before savi
 Errors use `{ "error": { "code": "...", "message": "...", "fields": {} } }` (fields only for validation). HTTP 400: malformed request/invalid monetary or date values. 401: missing/expired session. 403: permission or CSRF denial. 404: unknown record/endpoint. 409: uniqueness, stock, shift, return-policy or concurrent business conflict. 429: rate limited (rate-limit middleware may return text). 500: unexpected internal error; details appear only in server logs.
 
 Business codes include `INSUFFICIENT_STOCK`, `SHIFT_CLOSED`, `SHIFT_EXISTS`, `SHIFT_OWNER`, `DISCOUNT_LIMIT`, `PAYMENT_INSUFFICIENT`, `INVALID_CHANGE`, `RETURN_QUANTITY`, `RETURN_PERIOD`, `PURCHASE_STATUS`, `RECEIVE_QUANTITY`, `COUNT_MOVED`, `OWNER_PROTECTED`, `PRIVILEGE_ESCALATION` and `IDEMPOTENCY_CONFLICT`. Prisma uniqueness/not-found conflicts may use P2002/P2025. Refresh the source record before retrying a genuine business conflict.
+
+## Storefront (public)
+
+The online shop talks to `/api/storefront/*`. These paths are mounted before the session middleware: no cookie, no CSRF token, and no permission gate. They only ever expose products the owner marked `storeVisible` with a `storeSlug` and status `ACTIVE`, and availability is summed over the warehouses chosen in store settings (`StoreSettings.storeLocationIds`), never every location.
+
+- `GET /storefront/store` returns the store name, support phone/email, which payment methods are enabled, and the shipping table (`governorate`, `fee`, `freeOver`).
+- `GET /storefront/categories` lists categories that hold at least one visible product, with `products` counts.
+- `GET /storefront/products?q=&category=&sort=newest|price_asc|price_desc&page=&pageSize=` (pageSize 1–60) returns cards: `id`, `slug`, `title`, `category`, `price`, `compareAtPrice`, `image`, `inStock`, `sizes`, `colors`. Sizes and colours are only the ones with stock.
+- `GET /storefront/products/:slug` returns the product page payload, with every active variant as `{id,size,color,options,price,available}`.
+- `POST /storefront/orders` takes `{customerName, customerPhone, governorate, address, notes, paymentMethod: PAYMOB|COD, items:[{variantId, quantity}]}` (at most 20 lines, quantity 1–10 each) and returns `{id, number, status, subtotal, shipping, total, paymentMethod}` with 201.
+
+Order creation is authoritative on the server: unit prices come from the product's `storePrice` or the variant price, never from the request. It refuses a payment method the owner switched off (`PAYMENT_METHOD_UNAVAILABLE`), a governorate with no shipping zone (`SHIPPING_UNAVAILABLE`), an item that is no longer visible (`PRODUCT_UNAVAILABLE`), and any line the chosen warehouses cannot cover (`OUT_OF_STOCK`). Shipping is free at or above the zone's `freeOver`. The order lands in the dashboard as `NEW`; the rate limit is 12 orders per IP per 10 minutes. The Paymob charge and its webhook are not wired yet, so an order is recorded before any money moves.

@@ -18,8 +18,13 @@ async function fixture(
   let requests = 0;
   const server = createServer((req, res) => {
     const result = reply(req.url ?? "", ++requests);
-    res.writeHead(result.status, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(result.body));
+    res.writeHead(result.status, {
+      "Content-Type":
+        typeof result.body === "string" ? "text/html" : "application/json",
+    });
+    res.end(
+      typeof result.body === "string" ? result.body : JSON.stringify(result.body),
+    );
   });
   servers.push(server);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -28,11 +33,18 @@ async function fixture(
     count: () => requests,
   };
 }
+// The readiness script also checks the site layout: /admin serves the dashboard
+// SPA and / serves the storefront.
 const healthy = (path: string) => ({
   status: 200,
-  body: path.endsWith("health")
-    ? { status: "ok" }
-    : { data: { logoUrl: "/test.png" } },
+  body:
+    path === "/admin/"
+      ? '<div id="root"></div>'
+      : path === "/"
+        ? "<html></html>"
+        : path.endsWith("health")
+          ? { status: "ok" }
+          : { data: { logoUrl: "/test.png" } },
 });
 const args = (origin: string, extra: string[] = []) => [
   resolve("scripts/verify-deployment.mjs"),
@@ -57,7 +69,7 @@ describe("bounded deployment HTTP readiness", () => {
     expect(stdout).toContain("readiness 2/3");
     expect(stdout).toContain("Public proxy");
     expect(stdout).toContain("readiness passed");
-    expect(site.count()).toBe(6);
+    expect(site.count()).toBe(8);
   });
   it("fails immediately on a public 502 without exposing response or process secrets", async () => {
     const local = await fixture(healthy);
