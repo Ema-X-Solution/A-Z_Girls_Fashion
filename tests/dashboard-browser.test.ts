@@ -115,7 +115,7 @@ describe("dashboard date filters in the built Arabic UI", () => {
           return {
             containsDates: !!header.querySelector("input[type=date]"),
             containsSale: [...header.querySelectorAll("a")].some(
-              (a) => a.getAttribute("href") === "/pos",
+              (a) => a.getAttribute("href") === "/admin/pos",
             ),
             width: document.documentElement.scrollWidth,
           };
