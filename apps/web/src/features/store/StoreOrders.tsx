@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Search } from "lucide-react";
 import { api, patch, post } from "../../api";
 import { formatMoney as fm } from "../../i18n";
+import { Eye } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Pagination } from "../../components/application/Pagination";
 import { usePagination } from "../../hooks/usePagination";
@@ -10,6 +11,8 @@ import { useData, useAllowed } from "../../hooks/useData";
 import { useAction } from "../../app/notifications";
 import { Loading, ErrorState, Modal, Header, Table } from "../../components/application/Primitives";
 import { type Row } from "../../app/types";
+import { FormField } from "../management/Tools";
+import "../management/management.css";
 import "./store.css";
 
 export const orderStatusLabels: Record<string, string> = {
@@ -55,19 +58,27 @@ export function StoreOrders() {
     <>
       <Header title="طلبات المتجر" subtitle="طلبات العملاء من المتجر الإلكتروني وحالة كل طلب" />
       <section className="panel">
-        <div className="store-toolbar">
-          <label className="search">
-            <Search size={16} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث برقم الطلب أو اسم العميل أو رقم الهاتف" aria-label="بحث" />
-          </label>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="الحالة">
-            <option value="">كل الحالات</option>
-            {Object.entries(orderStatusLabels).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-          <label className="store-date">من <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label className="store-date">إلى <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <div className="management-tools store-filters">
+          <FormField label="بحث">
+            <div className="search">
+              <Search size={16} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="رقم الطلب أو اسم العميل أو الهاتف" />
+            </div>
+          </FormField>
+          <FormField label="الحالة">
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">كل الحالات</option>
+              {Object.entries(orderStatusLabels).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label="من تاريخ">
+            <input type="date" lang="en-GB" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </FormField>
+          <FormField label="إلى تاريخ">
+            <input type="date" lang="en-GB" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} />
+          </FormField>
         </div>
         {query.isLoading ? (
           <Loading />
@@ -88,6 +99,24 @@ export function StoreOrders() {
                 { label: "الإجمالي", render: (r) => fm(r.total) },
                 { label: "الحالة", render: (r) => <StatusPill status={r.status} /> },
                 { label: "الفاتورة", render: (r) => (r.sale ? <span className="store-invoice">#{r.sale.number}</span> : <span className="store-muted">-</span>) },
+                {
+                  label: "الإجراءات",
+                  render: (r) => (
+                    <div className="inline-actions">
+                      <Button
+                        variant="ghost"
+                        aria-label="تفاصيل الطلب"
+                        title="تفاصيل الطلب"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpen(r.id);
+                        }}
+                      >
+                        <Eye size={16} />
+                      </Button>
+                    </div>
+                  ),
+                },
               ]}
             />
             </div>
@@ -149,6 +178,15 @@ function OrderDetail({ id }: { id: string }) {
         <StatusPill status={o.status} />
         <small><DateCell value={o.createdAt} /></small>
       </div>
+      {manage && active && (
+        <div className="store-order-actions">
+          {next && <Button disabled={action.busy} onClick={() => action.run(() => patch(`/store/orders/${id}/status`, { status: next }), undefined, true)}>{nextLabel[next]}</Button>}
+          {!o.sale && canSell && (
+            <Button variant="outline" disabled={action.busy || !shiftId} onClick={() => convert(false)}>تحويل إلى فاتورة بيع</Button>
+          )}
+          <Button variant="ghost" onClick={() => setCancelling(true)}>إلغاء الطلب</Button>
+        </div>
+      )}
       <section className="pe-section">
         <h3 className="pe-title">العميل والعنوان</h3>
         <p><strong>{o.customerName}</strong> <span dir="ltr">{o.customerPhone}</span></p>
@@ -167,23 +205,16 @@ function OrderDetail({ id }: { id: string }) {
           ]}
         />
         <div className="store-totals">
-          <span>المجموع: {fm(o.subtotal)}</span>
-          <span>الشحن: {fm(o.shipping)}</span>
-          {Number(o.discount) > 0 && <span>الخصم: {fm(o.discount)}</span>}
-          <strong>الإجمالي: {fm(o.total)}</strong>
-          <small>{o.paidAt ? `مدفوع أونلاين ${dateText(o.paidAt)}` : "لم يتم الدفع بعد"}</small>
+          <div><span>المجموع</span><span>{fm(o.subtotal)}</span></div>
+          <div><span>الشحن</span><span>{fm(o.shipping)}</span></div>
+          {Number(o.discount) > 0 && (
+            <div><span>الخصم</span><span>{fm(o.discount)}</span></div>
+          )}
+          <div className="store-total-row"><span>الإجمالي</span><strong>{fm(o.total)}</strong></div>
+          <div><span>الدفع</span><small>{o.paidAt ? `مدفوع أونلاين ${dateText(o.paidAt)}` : "لم يتم الدفع بعد"}</small></div>
         </div>
       </section>
       {o.sale && <p className="note">محوّل إلى فاتورة رقم #{o.sale.number}</p>}
-      {manage && active && (
-        <div className="form-actions">
-          {next && <Button disabled={action.busy} onClick={() => action.run(() => patch(`/store/orders/${id}/status`, { status: next }), undefined, true)}>{nextLabel[next]}</Button>}
-          {!o.sale && canSell && (
-            <Button variant="outline" disabled={action.busy || !shiftId} onClick={() => convert(false)}>تحويل إلى فاتورة بيع</Button>
-          )}
-          <Button variant="ghost" onClick={() => setCancelling(true)}>إلغاء الطلب</Button>
-        </div>
-      )}
       {manage && active && !o.sale && canSell && !shiftId && !shift.isLoading && (
         <p className="note">افتح وردية أولًا لتحويل الطلب إلى فاتورة، وسيخرج المخزون عند التحويل.</p>
       )}

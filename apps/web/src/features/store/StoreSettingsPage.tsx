@@ -1,86 +1,107 @@
-import { useState } from "react";
 import { api } from "../../api";
-import { Button } from "../../components/ui/button";
 import { useData } from "../../hooks/useData";
 import { useAction } from "../../app/notifications";
-import { Loading, ErrorState, Field, Header } from "../../components/application/Primitives";
+import { Loading, ErrorState, Header } from "../../components/application/Primitives";
+import { EntryForm, simple } from "../../components/application/EntryForm";
 import { type Row } from "../../app/types";
-import "./store.css";
+import "../settings/settings.css";
 
-const secrets: [string, string][] = [
-  ["paymobApiKey", "مفتاح Paymob API"],
-  ["paymobIntegrationId", "رقم Integration ID"],
-  ["paymobIframeId", "رقم Iframe ID"],
-  ["paymobHmacSecret", "مفتاح HMAC"],
-];
+const secretKeys = ["paymobApiKey", "paymobIntegrationId", "paymobIframeId", "paymobHmacSecret"];
 
 export function StoreSettingsPage() {
-  const query = useData("/store/settings");
-  if (!query.data) return query.error ? <><Header title="إعدادات المتجر" /><ErrorState error={query.error} retry={() => query.refetch()} /></> : <Loading />;
-  return <SettingsForm s={query.data.data} />;
-}
-
-function SettingsForm({ s }: { s: Row }) {
-  const action = useAction(),
-    [f, setF] = useState({
-      storeName: s.storeName ?? "", supportPhone: s.supportPhone ?? "", supportEmail: s.supportEmail ?? "",
-      paymobWebhookUrl: s.paymobWebhookUrl ?? "", onlinePaymentEnabled: !!s.onlinePaymentEnabled, cashOnDeliveryEnabled: !!s.cashOnDeliveryEnabled,
-    }),
-    [keys, setKeys] = useState<Record<string, string>>({}),
-    [clear, setClear] = useState<string[]>([]);
-  const text = (k: keyof typeof f) => ({ value: String(f[k]), onChange: (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value })) });
-  const save = () =>
-    action.run(
-      async () => {
-        await api("/store/settings", { method: "PUT", body: JSON.stringify({ ...f, ...keys, ...(clear.length ? { clearSecrets: clear } : {}) }) });
-        setKeys({});
-        setClear([]);
-      },
-      undefined,
-      true,
-    );
+  const query = useData("/store/settings"),
+    action = useAction();
+  const s: Row | undefined = query.data?.data;
   return (
     <>
-      <Header title="إعدادات المتجر" subtitle="بيانات المتجر العامة وربط الدفع الإلكتروني Paymob" />
-      <section className="panel store-pad">
-        <h3 className="pe-title">بيانات عامة</h3>
-        <div className="store-form">
-          <Field label="اسم المتجر"><input {...text("storeName")} /></Field>
-          <Field label="هاتف خدمة العملاء"><input dir="ltr" {...text("supportPhone")} /></Field>
-          <Field label="بريد خدمة العملاء"><input dir="ltr" {...text("supportEmail")} /></Field>
-          <label className="store-switch-row">
-            <input type="checkbox" role="switch" className="switch" checked={f.onlinePaymentEnabled} onChange={(e) => setF((x) => ({ ...x, onlinePaymentEnabled: e.target.checked }))} />
-            الدفع الإلكتروني مفعل
-          </label>
-          <label className="store-switch-row">
-            <input type="checkbox" role="switch" className="switch" checked={f.cashOnDeliveryEnabled} onChange={(e) => setF((x) => ({ ...x, cashOnDeliveryEnabled: e.target.checked }))} />
-            الدفع عند الاستلام مفعل
-          </label>
-        </div>
-      </section>
-      <section className="panel store-pad">
-        <h3 className="pe-title">مفاتيح Paymob</h3>
-        <p className="note">المفاتيح المحفوظة لا تظهر مرة أخرى. اكتب قيمة جديدة فقط عند الرغبة في تغييرها.</p>
-        <div className="store-form">
-          {secrets.map(([k, label]) => (
-            <Field key={k} label={label} hint={s[`${k}Set`] && !clear.includes(k) ? "محفوظ" : "غير محدد"}>
-              <input
-                dir="ltr"
-                type="password"
-                autoComplete="off"
-                placeholder={s[`${k}Set`] ? "••••••••" : ""}
-                value={keys[k] ?? ""}
-                onChange={(e) => setKeys((x) => ({ ...x, [k]: e.target.value }))}
-              />
-              {s[`${k}Set`] && (
-                <label className="store-clear"><input type="checkbox" checked={clear.includes(k)} onChange={(e) => setClear((c) => (e.target.checked ? [...c, k] : c.filter((x) => x !== k)))} /> مسح القيمة المحفوظة</label>
-              )}
-            </Field>
-          ))}
-          <div className="wide"><Field label="رابط Webhook (للمعاملات)"><input dir="ltr" {...text("paymobWebhookUrl")} /></Field></div>
-        </div>
-        {action.error && <p className="error" role="alert">{action.error}</p>}
-        <div className="form-actions"><Button disabled={action.busy} onClick={save}>حفظ الإعدادات</Button></div>
+      <Header title="إعدادات المتجر الإلكتروني" subtitle="بيانات المتجر الإلكتروني وربط الدفع عبر Paymob" />
+      <section className="panel settings-panel store-settings-panel">
+        {query.isLoading ? (
+          <Loading />
+        ) : query.error || !s ? (
+          <ErrorState error={query.error} retry={() => void query.refetch()} />
+        ) : (
+          <EntryForm
+            key={query.dataUpdatedAt}
+            initial={{
+              ...s,
+              onlinePaymentEnabled: String(!!s.onlinePaymentEnabled),
+              cashOnDeliveryEnabled: String(!!s.cashOnDeliveryEnabled),
+            }}
+            fields={[
+              { key: "general", label: "بيانات المتجر", type: "section" },
+              { ...simple("storeName", "اسم المتجر"), maxLength: 100, wide: true },
+              { ...simple("supportPhone", "هاتف خدمة العملاء", "text", false), maxLength: 30 },
+              { ...simple("supportEmail", "بريد خدمة العملاء", "text", false), maxLength: 120 },
+              { key: "payment", label: "طرق الدفع", type: "section" },
+              {
+                key: "onlinePaymentEnabled",
+                label: "الدفع الإلكتروني",
+                type: "switch",
+                required: false,
+                hint: "يسمح للعميل بالدفع بالبطاقة أو المحفظة عبر Paymob",
+              },
+              {
+                key: "cashOnDeliveryEnabled",
+                label: "الدفع عند الاستلام",
+                type: "switch",
+                required: false,
+                hint: "يدفع العميل للمندوب عند التسليم",
+              },
+              { key: "paymob", label: "مفاتيح Paymob", type: "section" },
+              ...([
+                ["paymobApiKey", "مفتاح API"],
+                ["paymobIntegrationId", "Integration ID"],
+                ["paymobIframeId", "Iframe ID"],
+                ["paymobHmacSecret", "مفتاح HMAC"],
+              ] as [string, string][]).map(([key, label]) => ({
+                key,
+                label,
+                type: "password",
+                required: false,
+                hint: s[`${key}Set`] ? "محفوظ. اتركه فارغًا للإبقاء عليه، أو اكتب قيمة جديدة لتغييره" : "غير محدد",
+              })),
+              {
+                ...simple("paymobWebhookUrl", "رابط Webhook", "text", false),
+                maxLength: 300,
+                wide: true,
+              },
+              ...(secretKeys.some((k) => s[`${k}Set`])
+                ? [
+                    {
+                      key: "clearSecrets",
+                      label: "مسح المفاتيح المحفوظة",
+                      type: "switch",
+                      required: false,
+                      hint: "عند التفعيل تُمسح مفاتيح Paymob الأربعة عند الحفظ، وتُدخل المفاتيح من جديد",
+                    },
+                  ]
+                : []),
+            ]}
+            error={action.error}
+            busy={action.busy}
+            submit={(body) =>
+              void action.run(
+                () =>
+                  api("/store/settings", {
+                    method: "PUT",
+                    body: JSON.stringify({
+                      storeName: body.storeName,
+                      supportPhone: body.supportPhone ?? "",
+                      supportEmail: body.supportEmail ?? "",
+                      paymobWebhookUrl: body.paymobWebhookUrl ?? "",
+                      onlinePaymentEnabled: body.onlinePaymentEnabled === "true",
+                      cashOnDeliveryEnabled: body.cashOnDeliveryEnabled === "true",
+                      ...Object.fromEntries(secretKeys.map((k) => [k, String(body[k] ?? "")])),
+                      ...(body.clearSecrets === "true" ? { clearSecrets: secretKeys } : {}),
+                    }),
+                  }),
+                undefined,
+                true,
+              )
+            }
+          />
+        )}
       </section>
     </>
   );

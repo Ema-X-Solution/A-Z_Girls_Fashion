@@ -117,14 +117,16 @@ export function Field({
   label,
   children,
   hint,
+  wide,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
+  wide?: boolean;
 }) {
   const fieldId = useId();
   return (
-    <div className="field">
+    <div className={wide ? "field field-wide" : "field"}>
       <label htmlFor={fieldId}>{label}</label>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id: string }>, {

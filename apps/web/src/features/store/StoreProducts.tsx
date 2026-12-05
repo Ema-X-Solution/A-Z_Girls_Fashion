@@ -18,6 +18,8 @@ import {
 } from "../../components/application/Primitives";
 import { prepareProductImage } from "../shared/ProductImage";
 import { type Row } from "../../app/types";
+import { FormField } from "../management/Tools";
+import "../management/management.css";
 import "./store.css";
 
 const text = (v: unknown) => (v == null ? "" : String(v));
@@ -57,30 +59,31 @@ export function StoreProducts() {
     <>
       <Header title="منتجات المتجر" subtitle="تحكم في ما يظهر في المتجر الإلكتروني وبياناته وصوره" />
       <section className="panel">
-        <div className="store-toolbar">
-          <label className="search">
-            <Search size={16} />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="ابحث بالاسم أو الكود أو الرابط"
-              aria-label="بحث"
-            />
-          </label>
-          <Button
-            variant="outline"
-            disabled={!ids.length}
-            onClick={() =>
-              setSelected((s) => (allSelected ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]))
-            }
-          >
-            {allSelected ? "إلغاء اختيار الصفحة" : "اختيار كل منتجات الصفحة"}
-          </Button>
-          <select value={visible} onChange={(e) => setVisible(e.target.value)} aria-label="الظهور">
-            <option value="">كل المنتجات</option>
-            <option value="1">ظاهر في المتجر</option>
-            <option value="0">مخفي</option>
-          </select>
+        <div className="management-tools store-filters">
+          <FormField label="بحث">
+            <div className="search">
+              <Search size={16} />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="الاسم أو الكود أو الرابط" />
+            </div>
+          </FormField>
+          <FormField label="الظهور في المتجر">
+            <select value={visible} onChange={(e) => setVisible(e.target.value)}>
+              <option value="">كل المنتجات</option>
+              <option value="1">ظاهر في المتجر</option>
+              <option value="0">مخفي</option>
+            </select>
+          </FormField>
+          <div className="store-filter-action">
+            <Button
+              variant="outline"
+              disabled={!ids.length}
+              onClick={() =>
+                setSelected((s) => (allSelected ? s.filter((x) => !ids.includes(x)) : [...new Set([...s, ...ids])]))
+              }
+            >
+              {allSelected ? "إلغاء اختيار الصفحة" : "اختيار كل منتجات الصفحة"}
+            </Button>
+          </div>
         </div>
         {selected.length > 0 && (
           <div className="store-bulk" role="region" aria-label="إجراءات جماعية">

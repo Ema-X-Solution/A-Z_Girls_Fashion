@@ -944,6 +944,65 @@ tr:last-child td {
 .form-submit {
   margin-top: 18px;
 }
+.field.field-wide {
+  grid-column: 1 / -1;
+}
+/* Submit inside the field grid: same label spacer as a field, button aligned with the inputs. */
+.form-grid > .field-submit {
+  align-self: start;
+  margin-bottom: 15px;
+}
+.form-grid > .field-submit > label {
+  visibility: hidden;
+}
+.form-grid > .field-submit .form-submit {
+  margin-top: 0;
+}
+/* Switch row: title and description on one line with the toggle, in a bordered row. */
+.form-grid > .field-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0 0 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: inherit;
+}
+.field-switch .switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.field-switch .switch-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.field-switch .switch-copy small {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+/* Section headings inside a settings form: full-width rule above each group. */
+.settings-panel .entry-form .form-section {
+  grid-column: 1 / -1;
+  margin: 10px 0 16px;
+  padding-top: 16px;
+  border-top: 1px dashed #e3e1d8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #92763a;
+}
+.settings-panel .entry-form .form-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .form-error {
   display: flex;
   align-items: center;
