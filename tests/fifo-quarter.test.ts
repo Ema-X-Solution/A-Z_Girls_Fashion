@@ -909,7 +909,7 @@ describe.sequential("FIFO and quarterly closing on real PostgreSQL", () => {
         .locator(".sidebar")
         .getByRole("link", { name: "إقفال الأرباح ربع السنوي", exact: true })
         .click();
-      await ui(page).toHaveURL(url + "/quarterly-closing");
+      await ui(page).toHaveURL(url + "/admin/quarterly-closing");
       await ui(
         page.getByRole("heading", {
           name: "إقفال الأرباح ربع السنوي",
