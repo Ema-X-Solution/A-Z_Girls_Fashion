@@ -124,7 +124,7 @@ it("adds a scanned barcode with no Enter, rescan increments, hand typing does no
     await route.fulfill({ status: 200, json: { data: json } });
   });
   const page = await context.newPage();
-  await page.goto(`${url}/pos`);
+  await page.goto(`${url}/admin/pos`);
   const scanner = page.getByLabel("مسح الباركود");
   await scanner.waitFor();
   await expect_(scanner).toBeFocused();

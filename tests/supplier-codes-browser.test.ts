@@ -25,7 +25,7 @@ it("shows generated supplier identities and supports editing, with no code entry
     await route.fulfill({ json: { data } });
   });
   try {
-    await page.goto(`${url}/suppliers`);
+    await page.goto(`${url}/admin/suppliers`);
     await ui(page.getByText("SUP-0001", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "إضافة مورد", exact: true }).click();
     await ui(page.getByText("كود المورد بيتولد تلقائيًا عند الحفظ.", { exact: true })).toBeVisible();

@@ -414,14 +414,14 @@ describe.sequential("daily closing report on real PostgreSQL", () => {
         const page = await ctx.newPage();
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        await page.goto(url + "/login");
+        await page.goto(url + "/admin/login");
         await page.getByLabel("البريد الإلكتروني").fill("owner@example.test");
         await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
         await page
           .getByRole("button", { name: "تسجيل الدخول", exact: true })
           .click();
         await page.waitForURL((u) => !u.pathname.includes("login"));
-        await page.goto(url + "/reports");
+        await page.goto(url + "/admin/reports");
         await page.getByRole("tab", { name: "تقفيلة اليوم", exact: true }).click();
         await ui(page.getByText("إجمالي الفترة", { exact: true })).toBeVisible();
         await ui(page.getByText("470.00").first()).toBeVisible();

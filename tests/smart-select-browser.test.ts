@@ -47,7 +47,7 @@ async function mount(width = 1440) {
   });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(url + "/tests/fixtures/smart-select.html");
+  await page.goto(url + "/admin/tests/fixtures/smart-select.html");
   await ui(page.getByRole("combobox")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return {

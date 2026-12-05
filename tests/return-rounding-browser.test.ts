@@ -112,7 +112,7 @@ describe("return receipt cent reconciliation", () => {
           });
           const page = await context.newPage();
           page.setDefaultTimeout(5000);
-          await page.goto(`${url}/sales`);
+          await page.goto(`${url}/admin/sales`);
           await page
             .getByRole("button", { name: "إرجاع منتجات", exact: true })
             .first()

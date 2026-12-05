@@ -55,7 +55,7 @@ it("writes supplier code, size and color as text on POS product cards", async ()
       await route.fulfill({ status: 200, json: { data: json } });
     });
     const page = await context.newPage();
-    await page.goto(`${url}/pos`);
+    await page.goto(`${url}/admin/pos`);
     await page.locator(".catalog-item").first().waitFor();
     const line = (n: number) => page.locator(".catalog-item").nth(n).locator(".card-options-line");
     await expect_(line(0).locator(".card-supplier")).toHaveText("SUP-0001");

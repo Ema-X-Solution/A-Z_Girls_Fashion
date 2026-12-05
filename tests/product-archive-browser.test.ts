@@ -67,7 +67,7 @@ describe("product archive and restore in the built UI", () => {
       const { products, writes } = await mock(context);
       const page = await context.newPage(), errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`${url}/products`);
+      await page.goto(`${url}/admin/products`);
       const zero = page.getByRole("row").filter({ hasText: "TEST Zero Product" });
       const stock = page.getByRole("row").filter({ hasText: "TEST Stock Product" });
       await ui(zero).toBeVisible();
@@ -126,7 +126,7 @@ describe("product archive and restore in the built UI", () => {
     try {
       await mock(context, false);
       const page = await context.newPage();
-      await page.goto(`${url}/products`);
+      await page.goto(`${url}/admin/products`);
       await ui(page.getByRole("row").filter({ hasText: "TEST Zero Product" })).toBeVisible();
       for (const name of ["أرشفة", "استعادة", "أرشيف المنتجات"]) await ui(page.getByRole("button", { name, exact: true })).toHaveCount(0);
     } finally { await context.close(); }
@@ -136,7 +136,7 @@ describe("product archive and restore in the built UI", () => {
     try {
       await mock(context);
       const page = await context.newPage();
-      await page.goto(`${url}/products`);
+      await page.goto(`${url}/admin/products`);
       await ui(page.getByRole("row").filter({ hasText: "TEST Zero Product" })).toBeVisible();
       await page.getByRole("button", { name: "التصنيف", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "التصنيفات", exact: true });

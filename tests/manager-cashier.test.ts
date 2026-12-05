@@ -328,14 +328,14 @@ describe.sequential("administrative self-only cashier selection", () => {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 1080 },
       });
-      await page.goto(url + "/login");
+      await page.goto(url + "/admin/login");
       await page.getByLabel("البريد الإلكتروني").fill("manager@example.test");
       await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
       await page
         .getByRole("button", { name: "تسجيل الدخول", exact: true })
         .click();
       await page.waitForURL((u) => !u.pathname.includes("login"));
-      await page.goto(url + "/pos");
+      await page.goto(url + "/admin/pos");
       const select = page.getByLabel("اسم الكاشير", { exact: true });
       await ui(select).toHaveCount(0);
       await ui(page.getByText(/مفيش كاشير متاح/)).toHaveCount(0);

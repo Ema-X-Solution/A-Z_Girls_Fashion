@@ -150,7 +150,7 @@ describe("purchase item search", () => {
         const page = await context.newPage();
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
-        await page.goto("http://127.0.0.1:5173/purchases");
+        await page.goto("http://127.0.0.1:5173/admin/purchases");
         await page
           .getByRole("button", { name: "أمر شراء جديد", exact: true })
           .click();

@@ -29,7 +29,7 @@ async function openShell(theme: string, width = 390) {
     if (path.includes("/reports/detail/")) return route.fulfill({ json: { title: "المبيعات اليومية", total: 0, columns: [], data: [] } });
     return route.fulfill({ json: { data: [] } });
   });
-  await page.goto(`${url}/reports`);
+  await page.goto(`${url}/admin/reports`);
   await page.locator(".brand img").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   return { page, context };

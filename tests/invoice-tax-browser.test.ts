@@ -141,7 +141,7 @@ describe("invoice tax toggle in the built UI", () => {
         const page = await context.newPage();
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        await page.goto(`${url}/settings`);
+        await page.goto(`${url}/admin/settings`);
         const toggle = page.getByRole("switch", {
           name: "إظهار الضريبة في الفاتورة",
           exact: true,
@@ -165,7 +165,7 @@ describe("invoice tax toggle in the built UI", () => {
         await page.screenshot({
           path: `test-results/invoice-tax/settings-off-${width}.png`,
         });
-        await page.goto(`${url}/sales`);
+        await page.goto(`${url}/admin/sales`);
         await page
           .getByRole("button", { name: "عرض الفاتورة", exact: true })
           .click();
@@ -203,12 +203,12 @@ describe("invoice tax toggle in the built UI", () => {
           path: `test-results/invoice-tax/print-off-${width}.png`,
         });
         await page.emulateMedia({ media: "screen" });
-        await page.goto(`${url}/settings`);
+        await page.goto(`${url}/admin/settings`);
         await toggle.check();
         await form.getByRole("button", { name: "حفظ", exact: true }).click();
         await ui.poll(() => saved.length).toBe(2);
         expect(saved[1].showTaxOnInvoice).toBe(true);
-        await page.goto(`${url}/sales`);
+        await page.goto(`${url}/admin/sales`);
         await page
           .getByRole("button", { name: "عرض الفاتورة", exact: true })
           .click();
@@ -265,7 +265,7 @@ describe("invoice tax toggle in the built UI", () => {
         };
       });
       const page = await context.newPage();
-      await page.goto(`${url}/sales`);
+      await page.goto(`${url}/admin/sales`);
       await page
         .getByRole("button", { name: "طباعة الفاتورة", exact: true })
         .click();

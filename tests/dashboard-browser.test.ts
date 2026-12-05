@@ -97,7 +97,7 @@ describe("dashboard date filters in the built Arabic UI", () => {
           }
           await route.fulfill({ json: { data } });
         });
-        await page.goto(`${url}/dashboard`);
+        await page.goto(`${url}/admin/dashboard`);
         await ui(page.getByLabel("من تاريخ", { exact: true })).toHaveValue(
           "2026-11-01",
         );
