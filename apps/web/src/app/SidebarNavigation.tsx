@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, ShoppingBag, ScanBarcode, Boxes, Truck, Users, Receipt, Wallet, ChartNoAxesCombined, Settings, ShieldCheck, Printer, History, ChevronDown, Zap, Store } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, ScanBarcode, Boxes, Truck, Users, Receipt, Wallet, ChartNoAxesCombined, Settings, ShieldCheck, Printer, History, ChevronDown, Zap, Store, FileText } from "lucide-react";
 import { ar } from "../i18n";
 
 export const nav = [
@@ -128,6 +128,12 @@ export const nav = [
     icon: ChartNoAxesCombined,
   },
   {
+    path: "/store/pages",
+    title: "صفحات المتجر",
+    permission: "store.settings.manage",
+    icon: FileText,
+  },
+  {
     path: "/store/settings",
     title: "إعدادات المتجر الإلكتروني",
     permission: "store.settings.manage",
@@ -194,7 +200,7 @@ export const navGroups = [
     id: "store",
     title: "المتجر",
     icon: Store,
-    paths: ["/store/products", "/store/orders", "/store/shipping", "/store/settings"],
+    paths: ["/store/products", "/store/orders", "/store/shipping", "/store/pages", "/store/settings"],
   },
   {
     id: "admin",

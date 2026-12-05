@@ -61,6 +61,14 @@ export const handleDeleteShippingZone: RequestHandler = route(async (req, res) =
 const secretKeys = ["paymobApiKey", "paymobIntegrationId", "paymobIframeId", "paymobHmacSecret"] as const;
 const textKeys = ["storeName", "supportPhone", "supportEmail", "paymobWebhookUrl"] as const;
 
+// Contact and social links: the owner picks the kind (or types a custom label) and the URL.
+export const socialKinds = ["facebook", "instagram", "whatsapp", "tiktok", "youtube", "x", "snapchat", "linkedin", "threads", "pinterest", "custom"] as const;
+const socialLinkSchema = z.object({
+  kind: z.enum(socialKinds),
+  label: z.string().trim().max(60).default(""),
+  url: z.string().trim().min(1).max(300),
+});
+
 // The warehouses the store sells from; falls back to the first location until one is picked.
 export async function storeWarehouseIds(client: any): Promise<string[]> {
   const settings = await client.storeSettings.findUnique({ where: { id: "default" } });
@@ -72,7 +80,13 @@ export async function storeWarehouseIds(client: any): Promise<string[]> {
 
 // Secrets are never sent back to the browser, only whether each one is set.
 function publicSettings(s: any) {
-  const out: Record<string, unknown> = { id: s.id, onlinePaymentEnabled: s.onlinePaymentEnabled, cashOnDeliveryEnabled: s.cashOnDeliveryEnabled, storeLocationIds: s.storeLocationIds ?? [] };
+  const out: Record<string, unknown> = {
+    id: s.id,
+    onlinePaymentEnabled: s.onlinePaymentEnabled,
+    cashOnDeliveryEnabled: s.cashOnDeliveryEnabled,
+    storeLocationIds: s.storeLocationIds ?? [],
+    socialLinks: Array.isArray(s.socialLinks) ? s.socialLinks : [],
+  };
   for (const k of textKeys) out[k] = s[k];
   for (const k of secretKeys) out[`${k}Set`] = !!s[k];
   return out;
@@ -113,6 +127,7 @@ const settingsSchema = z.object({
   cashOnDeliveryEnabled: z.boolean().optional(),
   paymobWebhookUrl: z.string().trim().max(300).url().or(z.literal("")).optional(),
   storeLocationIds: z.array(z.string().uuid()).max(50).optional(),
+  socialLinks: z.array(socialLinkSchema).max(12).optional(),
   // Empty string means "leave as is". Use clear* flags to wipe a secret.
   paymobApiKey: z.string().trim().max(2000).optional(),
   paymobIntegrationId: z.string().trim().max(50).optional(),

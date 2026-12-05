@@ -4,6 +4,7 @@ import { useAction } from "../../app/notifications";
 import { Loading, ErrorState, Header } from "../../components/application/Primitives";
 import { EntryForm, simple } from "../../components/application/EntryForm";
 import { type Row } from "../../app/types";
+import { SocialLinksEditor } from "./SocialLinksEditor";
 import "../settings/settings.css";
 
 const secretKeys = ["paymobApiKey", "paymobIntegrationId", "paymobIframeId", "paymobHmacSecret"];
@@ -116,6 +117,13 @@ export function StoreSettingsPage() {
           />
         )}
       </section>
+      {s && (
+        <SocialLinksEditor
+          key={`social-${query.dataUpdatedAt}`}
+          initial={(s.socialLinks as { kind: string; label: string; url: string }[] | undefined) ?? []}
+          onSaved={() => void query.refetch()}
+        />
+      )}
     </>
   );
 }

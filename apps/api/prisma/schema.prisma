@@ -119,6 +119,14 @@ model CashMovement {
 model Category {
   id String @id @default(uuid()) @db.Uuid
   name String
+  // Online store copy of the category: an English name for the storefront and the
+  // SEO fields that go into the page title, description and share preview.
+  nameEn String?
+  storeSlug String? @unique
+  storeTitleAr String?
+  storeTitleEn String?
+  storeDescAr String?
+  storeDescEn String?
   archivedAt DateTime?
   parentId String? @db.Uuid
   parent Category? @relation("CategoryTree",fields:[parentId], references:[id])
@@ -843,5 +851,36 @@ model StoreSettings {
   // The warehouses the online store sells from, in the owner's order. Availability
   // is the sum across them only, never every location.
   storeLocationIds String[] @default([])
+  // Contact and social links shown on the contact page and in the footer: [{ kind, label, url }].
+  socialLinks Json @default("[]")
   updatedAt DateTime @updatedAt
+}
+
+// The store's own pages (privacy, terms, returns, shipping, FAQ, contact). The owner
+// edits the texts in both languages from the dashboard; the storefront only reads them.
+model StorePage {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  // "doc" renders sections as headings and paragraphs, "faq" as question and answer.
+  kind String @default("doc")
+  titleAr String @default("")
+  titleEn String @default("")
+  introAr String @default("")
+  introEn String @default("")
+  published Boolean @default(true)
+  position Int @default(0)
+  sections StorePageSection[]
+  updatedAt DateTime @updatedAt
+}
+
+model StorePageSection {
+  id String @id @default(uuid()) @db.Uuid
+  pageId String @db.Uuid
+  page StorePage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  position Int @default(0)
+  titleAr String @default("")
+  titleEn String @default("")
+  bodyAr String @default("")
+  bodyEn String @default("")
+  @@index([pageId, position])
 }

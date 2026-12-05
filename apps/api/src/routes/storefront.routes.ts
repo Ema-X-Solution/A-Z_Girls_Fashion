@@ -10,6 +10,13 @@ publicStorefront.get("/storefront/store", storefront.handleGetStorefrontStore);
 publicStorefront.get("/storefront/categories", storefront.handleGetStorefrontCategories);
 publicStorefront.get("/storefront/products", storefront.handleGetStorefrontProducts);
 publicStorefront.get("/storefront/products/:slug", storefront.handleGetStorefrontProduct);
+publicStorefront.get("/storefront/pages/:slug", storefront.handleGetStorefrontPage);
+publicStorefront.get("/storefront/sitemap", storefront.handleGetStorefrontSitemap);
+publicStorefront.get(
+  "/storefront/orders/:number",
+  rateLimit({ windowMs: 600000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false }),
+  storefront.handleGetStorefrontOrder,
+);
 publicStorefront.post(
   "/storefront/orders",
   rateLimit({

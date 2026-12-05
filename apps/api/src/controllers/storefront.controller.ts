@@ -4,6 +4,9 @@ import { Prisma } from "@prisma/client";
 import { db, assert, json, transaction } from "../lib/db.js";
 import { route } from "../utils/http.js";
 import { storeWarehouseIds } from "./store-settings.controller.js";
+import { handleGetStorefrontPage } from "./store-pages.controller.js";
+
+export { handleGetStorefrontPage };
 
 // Public read/write surface for the online storefront. No session: every query is
 // limited to products the owner marked visible, priced on the server, and counted
@@ -61,6 +64,10 @@ export const handleGetStorefrontStore: RequestHandler = route(async (_req, res) 
       supportEmail: settings?.supportEmail ?? "",
       onlinePayment: !!settings?.onlinePaymentEnabled,
       cashOnDelivery: !!settings?.cashOnDeliveryEnabled,
+      // Only the links the owner completed; an empty entry never reaches the storefront.
+      socialLinks: (Array.isArray(settings?.socialLinks) ? settings!.socialLinks : [])
+        .filter((link: any) => typeof link?.url === "string" && link.url.trim())
+        .map((link: any) => ({ kind: String(link.kind ?? "custom"), label: String(link.label ?? ""), url: String(link.url) })),
       shipping: zones.map((zone: any) => ({
         governorate: zone.governorate,
         fee: Number(zone.fee),
@@ -76,6 +83,12 @@ export const handleGetStorefrontCategories: RequestHandler = route(async (_req, 
     select: {
       id: true,
       name: true,
+      nameEn: true,
+      storeSlug: true,
+      storeTitleAr: true,
+      storeTitleEn: true,
+      storeDescAr: true,
+      storeDescEn: true,
       parentId: true,
       _count: { select: { products: { where: visible } } },
     },
@@ -85,6 +98,15 @@ export const handleGetStorefrontCategories: RequestHandler = route(async (_req, 
     data: rows.map((row: any) => ({
       id: row.id,
       name: row.name,
+      nameEn: row.nameEn ?? "",
+      // Categories created before SEO existed still get a stable Latin link.
+      slug: row.storeSlug ?? row.id,
+      seo: {
+        titleAr: row.storeTitleAr ?? "",
+        titleEn: row.storeTitleEn ?? "",
+        descriptionAr: row.storeDescAr ?? "",
+        descriptionEn: row.storeDescEn ?? "",
+      },
       parentId: row.parentId,
       products: row._count.products,
     })),
@@ -93,11 +115,25 @@ export const handleGetStorefrontCategories: RequestHandler = route(async (_req, 
 
 const listQuery = z.object({
   q: z.string().trim().max(100).optional(),
-  category: z.string().uuid().optional(),
+  // Either the category uuid (old links) or its Latin store slug.
+  category: z.string().trim().max(120).optional(),
   sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(60).default(24),
 });
+
+async function categoryIdOf(value: string) {
+  const bySlug = await db.category.findFirst({
+    where: { OR: [{ storeSlug: value }, { id: uuidLike(value) }] },
+    select: { id: true },
+  });
+  return bySlug?.id ?? null;
+}
+
+// A uuid lookup on a slug would make Postgres reject the cast, so only build it
+// when the value actually looks like one.
+const uuidLike = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : "";
 
 const card = {
   id: true,
@@ -110,7 +146,7 @@ const card = {
   compareAtPrice: true,
   imageUrl: true,
   createdAt: true,
-  category: { select: { id: true, name: true } },
+  category: { select: { id: true, name: true, nameEn: true, storeSlug: true } },
   storeImages: {
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     select: { url: true, color: true },
@@ -120,9 +156,14 @@ const card = {
 
 export const handleGetStorefrontProducts: RequestHandler = route(async (req, res) => {
   const query = listQuery.parse(req.query);
+  const categoryId = query.category ? await categoryIdOf(query.category) : null;
+  if (query.category && !categoryId) {
+    res.json({ data: [], total: 0, page: query.page, pageSize: query.pageSize });
+    return;
+  }
   const where: Prisma.ProductWhereInput = {
     ...visible,
-    ...(query.category ? { categoryId: query.category } : {}),
+    ...(categoryId ? { categoryId } : {}),
     ...(query.q
       ? {
           OR: [
@@ -163,7 +204,12 @@ export const handleGetStorefrontProducts: RequestHandler = route(async (req, res
       id: p.id,
       slug: p.storeSlug,
       title: title(p),
-      category: p.category,
+      category: {
+        id: p.category.id,
+        name: p.category.name,
+        nameEn: p.category.nameEn ?? "",
+        slug: p.category.storeSlug ?? p.category.id,
+      },
       price: price(p),
       compareAtPrice: p.compareAtPrice == null ? null : Number(p.compareAtPrice),
       image: p.storeImages[0]?.url ?? p.imageUrl ?? null,
@@ -188,6 +234,7 @@ export const handleGetStorefrontProduct: RequestHandler = route(async (req, res)
       storeDescEn: true,
       sku: true,
       weightGrams: true,
+      updatedAt: true,
     },
   });
   assert(product, "PRODUCT_NOT_FOUND", "المنتج غير موجود.", 404);
@@ -206,7 +253,24 @@ export const handleGetStorefrontProduct: RequestHandler = route(async (req, res)
       slug: (product as any).storeSlug,
       title: title(product),
       description: (product as any).storeDescAr || (product as any).description || "",
-      category: (product as any).category,
+      // Everything the product page needs for its title, description, share card
+      // and canonical link, in both languages.
+      seo: {
+        titleAr: (product as any).storeTitleAr || (product as any).nameAr || "",
+        titleEn: (product as any).storeTitleEn || (product as any).nameEn || (product as any).storeTitleAr || (product as any).nameAr || "",
+        descriptionAr:
+          (product as any).storeDescAr || (product as any).description || (product as any).nameAr || "",
+        descriptionEn:
+          (product as any).storeDescEn || (product as any).description || (product as any).nameEn || (product as any).nameAr || "",
+        image: (product as any).storeImages?.[0]?.url ?? (product as any).imageUrl ?? null,
+        updatedAt: (product as any).updatedAt ?? null,
+      },
+      category: {
+        id: (product as any).category.id,
+        name: (product as any).category.name,
+        nameEn: (product as any).category.nameEn ?? "",
+        slug: (product as any).category.storeSlug ?? (product as any).category.id,
+      },
       price: price(product),
       compareAtPrice: (product as any).compareAtPrice == null ? null : Number((product as any).compareAtPrice),
       images: ((product as any).storeImages ?? []).map((image: any) => ({ url: image.url, color: image.color })),
@@ -323,4 +387,53 @@ export const handlePostStorefrontOrder: RequestHandler = route(async (req, res) 
   });
 
   res.status(201).json({ data: json(created) });
+});
+
+// Everything the sitemap needs: every public product and category link plus when
+// it last changed. Only what the storefront already shows, never a hidden product.
+export const handleGetStorefrontSitemap: RequestHandler = route(async (_req, res) => {
+  const [products, categories] = await Promise.all([
+    db.product.findMany({
+      where: visible,
+      select: { storeSlug: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+      take: 5000,
+    }),
+    db.category.findMany({
+      where: { archivedAt: null, storeSlug: { not: null }, products: { some: visible } },
+      select: { storeSlug: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  res.json({
+    data: {
+      products: products.map((p: any) => ({ slug: p.storeSlug, updatedAt: p.updatedAt })),
+      categories: categories.map((c: any) => ({ slug: c.storeSlug })),
+    },
+  });
+});
+
+// Order tracking: the order number alone is guessable, so the phone on the order
+// has to match too. A wrong pair answers exactly like an unknown order.
+export const handleGetStorefrontOrder: RequestHandler = route(async (req, res) => {
+  const number = z.coerce.number().int().positive().parse(req.params.number);
+  const contact = phone.parse(req.query.phone ?? "");
+  const order = await db.storeOrder.findFirst({
+    where: { number: BigInt(number), customerPhone: contact },
+    select: {
+      number: true,
+      status: true,
+      createdAt: true,
+      subtotal: true,
+      shipping: true,
+      total: true,
+      paymentMethod: true,
+      paidAt: true,
+      customerName: true,
+      governorate: true,
+      items: { select: { name: true, size: true, color: true, quantity: true, unitPrice: true, total: true } },
+    },
+  });
+  assert(order, "ORDER_NOT_FOUND", "مفيش طلب بالرقم والموبايل دول.", 404);
+  res.json({ data: json(order) });
 });

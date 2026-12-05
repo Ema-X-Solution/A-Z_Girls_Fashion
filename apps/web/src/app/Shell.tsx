@@ -32,6 +32,7 @@ import { StoreSettings } from "../features/settings/StoreSettings";
 import { StoreProducts } from "../features/store/StoreProducts";
 import { StoreOrders } from "../features/store/StoreOrders";
 import { StoreShipping } from "../features/store/StoreShipping";
+import { StorePages } from "../features/store/StorePages";
 import { StoreSettingsPage } from "../features/store/StoreSettingsPage";
 import { StoreReports } from "../features/store/StoreReports";
 import { RolesPage } from "../features/roles/RolesPage";
@@ -200,6 +201,14 @@ export function Shell() {
               element={
                 <Gate permission="store.settings.manage">
                   <StoreShipping />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/pages"
+              element={
+                <Gate permission="store.settings.manage">
+                  <StorePages />
                 </Gate>
               }
             />

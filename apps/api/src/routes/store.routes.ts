@@ -33,4 +33,13 @@ storeRouter.put("/store/settings", can("store.settings.manage"), settings.handle
 
 import * as reports from "../controllers/store-reports.controller.js";
 
+import * as pages from "../controllers/store-pages.controller.js";
+
+storeRouter.get("/store/pages", can("store.settings.manage"), pages.handleGetStorePages);
+storeRouter.patch("/store/pages/:slug", can("store.settings.manage"), pages.handlePatchStorePage);
+storeRouter.post("/store/pages/:slug/sections", can("store.settings.manage"), pages.handlePostStorePageSection);
+storeRouter.patch("/store/pages/:slug/sections/:sectionId", can("store.settings.manage"), pages.handlePatchStorePageSection);
+storeRouter.delete("/store/pages/:slug/sections/:sectionId", can("store.settings.manage"), pages.handleDeleteStorePageSection);
+storeRouter.put("/store/pages/:slug/sections/order", can("store.settings.manage"), pages.handlePutStorePageSectionOrder);
+
 storeRouter.get("/store/reports", can("store.reports.view"), reports.handleGetStoreReports);

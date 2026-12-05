@@ -13,3 +13,6 @@ backups/
 .local/
 output/pdf/
 .local-data/
+
+.next/
+apps/store/.next/
