@@ -32,6 +32,16 @@ The database initialization script creates `az_app`. Migration jobs use a separa
 
 Take and verify an offsite backup first. Review migration SQL and compatibility with the running release. Run `bash infrastructure/scripts/deploy.sh`. Use an agreed maintenance window for schema changes and cashier shift activity. A source rollback alone is not a database rollback; restore a backup into a separate instance and plan reconciliation if rollback is required.
 
+## Site layout
+
+One host serves all three surfaces on `azs.business`:
+
+- `/` — the storefront (`apps/store`, Next.js, kept alive by the pm2 app `az-fashion-store` on 127.0.0.1:3100).
+- `/admin` — the dashboard SPA (`apps/web`, built to `apps/web/dist/admin`).
+- `/api` — the API (127.0.0.1:3001).
+
+Old dashboard URLs that used to live at the root (`/pos`, `/products`, `/store/settings`, ...) redirect with 301 to the same path under `/admin`. The nginx configs in `infrastructure/nginx/azs.business.conf` and `azs.business.ssl.conf` hold those rules; the deploy workflow reloads nginx but does not copy the files, so an update that changes them has to be installed on the host (copy to `/etc/nginx/sites-enabled/`, then `nginx -t && systemctl reload nginx`). `scripts/verify-deployment.mjs` checks `/admin/` and `/` after every deploy.
+
 ## Acceptance gate
 
 - Run all tests and build in CI with a supported browser and UTF-8 PostgreSQL.

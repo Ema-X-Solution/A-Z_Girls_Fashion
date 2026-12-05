@@ -63,6 +63,28 @@ async function ready(origin, label, failOn502 = false) {
   }
   return false;
 }
+async function page(origin, path, needle) {
+  try {
+    const response = await fetch(new URL(path, origin), {
+      signal: AbortSignal.timeout(timeout),
+      headers: { "Cache-Control": "no-cache" },
+    });
+    const html = response.ok ? await response.text() : "";
+    return { path, status: response.status, ok: response.status === 200 && html.includes(needle) };
+  } catch {
+    return { path, status: "unavailable", ok: false };
+  }
+}
+async function pagesReady(origin) {
+  const results = await Promise.all([
+    page(origin, "/admin/", 'id="root"'),
+    page(origin, "/", "<html"),
+  ]);
+  console.log(
+    `Site layout: ${results.map((r) => `${r.path}=${r.status}${r.ok ? "" : " (not ready)"}`).join(", ")}`,
+  );
+  return results.every((r) => r.ok);
+}
 function diagnostics() {
   try {
     const processes = JSON.parse(
@@ -91,7 +113,9 @@ function diagnostics() {
 try {
   if (
     !(await ready(local, "Local API")) ||
-    !(await ready(publicOrigin, "Public proxy", true))
+    !(await ready(publicOrigin, "Public proxy", true)) ||
+    // The dashboard lives under /admin and the storefront owns the root.
+    !(await pagesReady(publicOrigin))
   ) {
     console.error(
       "Deployment failed HTTP readiness. Review before declaring it healthy.",
