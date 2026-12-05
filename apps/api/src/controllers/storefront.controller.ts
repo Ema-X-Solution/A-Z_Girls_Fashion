@@ -213,9 +213,18 @@ export const handleGetStorefrontProducts: RequestHandler = route(async (req, res
       price: price(p),
       compareAtPrice: p.compareAtPrice == null ? null : Number(p.compareAtPrice),
       image: p.storeImages[0]?.url ?? p.imageUrl ?? null,
+      images: p.storeImages.map((image: any) => image.url),
       inStock,
       sizes: [...sizes],
       colors: [...colors],
+      // The quick-add button on the card picks a variant straight from here.
+      variants: p.variants.map((v: any) => ({
+        id: v.id,
+        size: size(v.options),
+        color: color(v.options),
+        price: Number(p.storePrice ?? v.price),
+        available: stock.get(v.id) ?? 0,
+      })),
     };
   });
   if (query.sort !== "newest")

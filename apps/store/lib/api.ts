@@ -10,9 +10,11 @@ export type Card = {
   price: number;
   compareAtPrice: number | null;
   image: string | null;
+  images: string[];
   inStock: boolean;
   sizes: string[];
   colors: string[];
+  variants: Variant[];
   category: { id: string; name: string };
 };
 export type CategorySeo = { titleAr: string; titleEn: string; descriptionAr: string; descriptionEn: string };

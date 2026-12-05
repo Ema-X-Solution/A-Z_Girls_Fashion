@@ -34,6 +34,10 @@ const copy = {
     "card.soldOut": "خلص من المخزن",
     "card.offer": "عرض",
     "card.noImage": "بدون صورة",
+    "card.quickAdd": "ضيفي للسلة",
+    "card.quickConfirm": "أضيفي",
+    "card.quickCancel": "إلغاء",
+    "card.added": "اتضاف للسلة ✓",
 
     "list.home": "الرئيسية",
     "list.all": "كل المنتجات",
@@ -153,6 +157,10 @@ const copy = {
     "card.soldOut": "Sold out",
     "card.offer": "Sale",
     "card.noImage": "No image",
+    "card.quickAdd": "Add to cart",
+    "card.quickConfirm": "Add",
+    "card.quickCancel": "Cancel",
+    "card.added": "Added to cart ✓",
 
     "list.home": "Home",
     "list.all": "All products",

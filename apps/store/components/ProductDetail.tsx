@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { money, type Product } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { useLang } from "@/lib/lang-provider";
@@ -11,6 +11,9 @@ export function ProductDetail({ product }: { product: Product }) {
   const { add } = useCart();
   const { t } = useLang();
   const [image, setImage] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const [origin, setOrigin] = useState({ x: 50, y: 50 });
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const sizes = [...new Set(product.variants.map((variant) => variant.size).filter(Boolean))];
   const colors = [...new Set(product.variants.map((variant) => variant.color).filter(Boolean))];
   const [size, setSize] = useState(sizes[0] ?? "");
@@ -23,12 +26,79 @@ export function ProductDetail({ product }: { product: Product }) {
   const chosen = matches.find((variant) => variant.available > 0) ?? matches[0];
   const soldOut = !chosen || chosen.available <= 0;
   const pictures = product.images.length ? product.images : [];
+  const move = (step: number) =>
+    setImage((current) => (current + step + pictures.length) % Math.max(pictures.length, 1));
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="flex flex-col gap-3">
-        <div className="relative aspect-[3/4] overflow-hidden rounded-3xl border border-line/80 bg-media">
-          <ProductMedia src={pictures[image]?.url} alt={product.title} />
+        <div
+          className="relative aspect-[3/4] overflow-hidden rounded-3xl border border-line/80 bg-media"
+          onMouseEnter={() => setZoomed(true)}
+          onMouseLeave={() => setZoomed(false)}
+          onMouseMove={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            setOrigin({
+              x: ((event.clientX - box.left) / box.width) * 100,
+              y: ((event.clientY - box.top) / box.height) * 100,
+            });
+          }}
+          onClick={() => setZoomed((value) => !value)}
+          onTouchStart={(event) => {
+            touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+          }}
+          onTouchEnd={(event) => {
+            const start = touch.current;
+            if (!start) return;
+            const dx = event.changedTouches[0].clientX - start.x;
+            const dy = event.changedTouches[0].clientY - start.y;
+            touch.current = null;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? -1 : 1);
+          }}
+        >
+          <ProductMedia
+            src={pictures[image]?.url}
+            alt={product.title}
+            style={{
+              transition: "transform 120ms ease-out",
+              transform: zoomed ? "scale(2)" : "scale(1)",
+              transformOrigin: `${origin.x}% ${origin.y}%`,
+            }}
+          />
+          {pictures.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="next"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  move(1);
+                }}
+                className="absolute left-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-lg text-cream transition hover:bg-ink"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label="previous"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  move(-1);
+                }}
+                className="absolute right-3 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-ink/70 text-lg text-cream transition hover:bg-ink"
+              >
+                ›
+              </button>
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
+                {pictures.map((picture, index) => (
+                  <span
+                    key={picture.url}
+                    className={`h-1.5 w-1.5 rounded-full ${index === image ? "bg-gold" : "bg-cream/40"}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </div>
         {pictures.length > 1 && (
           <div className="flex gap-2 overflow-x-auto">
@@ -41,7 +111,7 @@ export function ProductDetail({ product }: { product: Product }) {
                   index === image ? "border-gold" : "border-line"
                 }`}
               >
-                <img src={picture.url} alt="" className="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <img src={picture.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               </button>
             ))}
           </div>
