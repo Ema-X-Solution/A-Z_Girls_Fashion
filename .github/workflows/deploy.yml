@@ -38,6 +38,7 @@ jobs:
             set +a
             npm run db:generate
             npm run db:migrate
+            export SITE_URL=https://azs.business
             npm run build
             pm2 startOrRestart /srv/az-fashion/ecosystem.config.cjs --update-env
             pm2 save
