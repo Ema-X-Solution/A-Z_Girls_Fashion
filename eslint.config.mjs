@@ -10,6 +10,8 @@ export default ts.config(
       "test-results/**",
       "output/**",
       "coverage/**",
+      "**/.next/**",
+      "apps/store/next-env.d.ts",
     ],
   },
   js.configs.recommended,

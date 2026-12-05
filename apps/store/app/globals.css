@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Theme tokens mirror the ERP (apps/web): [data-theme] on <html>, dark by default.
+   Tailwind utilities (bg-ink, text-cream, border-line, ...) resolve through these
+   variables, so every page follows the active theme without per-page classes. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --az-ink: #0b0b0d;
+  --az-surface: #141416;
+  --az-line: #26262a;
+  --az-gold: #c3a04b;
+  --az-gold-soft: #e3cd93;
+  --az-cream: #f4f0e6;
+  --az-muted: #9a968c;
+  --az-media: #1b1b1e;
+  --az-glow: #1c1a14;
+  --az-logo-opacity: 0.16;
+  --az-ok: #34d399;
+  --az-danger: #f87171;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --az-ink: #f8f5ed;
+  --az-surface: #ffffff;
+  --az-line: #e2dbc9;
+  --az-gold: #8a6a20;
+  --az-gold-soft: #6d5314;
+  --az-cream: #1b1a17;
+  --az-muted: #6b665a;
+  --az-media: #efeade;
+  --az-glow: #f0e7d1;
+  --az-logo-opacity: 0.3;
+  --az-ok: #1c7a4a;
+  --az-danger: #b3261e;
+}
+
+@theme inline {
+  --color-ink: var(--az-ink);
+  --color-surface: var(--az-surface);
+  --color-line: var(--az-line);
+  --color-gold: var(--az-gold);
+  --color-gold-soft: var(--az-gold-soft);
+  --color-cream: var(--az-cream);
+  --color-muted: var(--az-muted);
+  --color-media: var(--az-media);
+  --color-ok: var(--az-ok);
+  --color-danger: var(--az-danger);
+  --font-sans: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+html {
+  background: var(--az-ink);
+  color: var(--az-cream);
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at 80% -10%, var(--az-glow) 0%, transparent 60%),
+    var(--az-ink);
+}
+
+::selection {
+  background: var(--az-gold);
+  color: var(--az-ink);
+}
+
+.gold-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--az-gold), transparent);
+}
+
+/* Inputs and placeholders must stay readable in both themes. */
+input,
+select,
+textarea {
+  color: var(--az-cream);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--az-muted);
+  opacity: 0.85;
+}
+
+/* The contact rows point the way reading flows: left in Arabic, right in English. */
+[dir="ltr"] .contact-chevron { transform: scaleX(-1); }

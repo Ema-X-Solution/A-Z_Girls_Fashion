@@ -29,6 +29,12 @@ import { Sales } from "../features/sales/Sales";
 import { Shifts } from "../features/shifts/Shifts";
 import { Records } from "../features/records/Records";
 import { StoreSettings } from "../features/settings/StoreSettings";
+import { StoreProducts } from "../features/store/StoreProducts";
+import { StoreOrders } from "../features/store/StoreOrders";
+import { StoreShipping } from "../features/store/StoreShipping";
+import { StorePages } from "../features/store/StorePages";
+import { StoreSettingsPage } from "../features/store/StoreSettingsPage";
+import { StoreReports } from "../features/store/StoreReports";
 import { RolesPage } from "../features/roles/RolesPage";
 
 export function Shell() {
@@ -179,6 +185,54 @@ export function Shell() {
               element={
                 <Gate permission="pos.access">
                   <POS />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/orders"
+              element={
+                <Gate permission="store.orders.view">
+                  <StoreOrders />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/shipping"
+              element={
+                <Gate permission="store.settings.manage">
+                  <StoreShipping />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/pages"
+              element={
+                <Gate permission="store.settings.manage">
+                  <StorePages />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/settings"
+              element={
+                <Gate permission="store.settings.manage">
+                  <StoreSettingsPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/reports"
+              element={
+                <Gate permission="store.reports.view">
+                  <StoreReports />
+                </Gate>
+              }
+            />
+            <Route
+              path="/store/products"
+              element={
+                <Gate permission="store.products.manage">
+                  <StoreProducts />
                 </Gate>
               }
             />

@@ -1937,7 +1937,11 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       await page
         .getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...")
         .fill(String(original.number));
-      const row = page.locator("tr", { hasText: original.receiptNumber! });
+      // The exchange's replacement row also mentions the original number, so match
+      // the receipt-number cell itself instead of any cell in the row.
+      const row = page
+        .locator("tr")
+        .filter({ has: page.locator(`strong:text-is("${original.receiptNumber!}")`) });
       await browserExpect(row.getByTestId("sale-row-net")).toContainText(
         "الصافي",
       );

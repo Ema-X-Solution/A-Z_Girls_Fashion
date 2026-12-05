@@ -19,6 +19,7 @@ import { checkoutRecovery } from "./routes/checkout-recovery.js";
 import { discountApprovals } from "./routes/discount-approvals.js";
 import { promotions } from "./routes/promotions.js";
 import { publicBranding, branding } from "./routes/branding.js";
+import { publicStorefront } from "./routes/storefront.routes.js";
 import { expenseWorkflow } from "./routes/expense-workflow.js";
 import { administration } from "./routes/administration.js";
 import { customerDiscounts } from "./routes/customer-discounts.js";
@@ -41,6 +42,7 @@ import { expensesRouter } from "./routes/expenses.routes.js";
 import { settingsRouter } from "./routes/settings.routes.js";
 import { auditRouter } from "./routes/audit.routes.js";
 import { salesQuoteRouter } from "./routes/sales-quote.routes.js";
+import { storeRouter } from "./routes/store.routes.js";
 
 const app = express();
 
@@ -92,6 +94,7 @@ app.post(
 );
 
 app.use("/api", publicBranding);
+app.use("/api", publicStorefront);
 
 app.use("/api", authenticate);
 
@@ -169,6 +172,8 @@ app.use("/api", stockDocuments);
 app.use("/api", customers);
 
 app.use("/api", salesQuoteRouter);
+
+app.use("/api", storeRouter);
 
 app.use("/api", (_req, _res, next) =>
   next(new AppError(404, "NOT_FOUND", "Endpoint not found")),
