@@ -12,3 +12,11 @@ storeRouter.post("/store/products/:id/images", can("store.products.manage"), pro
 storeRouter.put("/store/products/:id/images/order", can("store.products.manage"), products.handlePutStoreProductImageOrder);
 storeRouter.patch("/store/products/:id/images/:imageId", can("store.products.manage"), products.handlePatchStoreProductImage);
 storeRouter.delete("/store/products/:id/images/:imageId", can("store.products.manage"), products.handleDeleteStoreProductImage);
+
+import * as orders from "../controllers/store-orders.controller.js";
+
+storeRouter.get("/store/orders", can("store.orders.view"), orders.handleGetStoreOrders);
+storeRouter.get("/store/orders/:id", can("store.orders.view"), orders.handleGetStoreOrder);
+storeRouter.patch("/store/orders/:id/status", can("store.orders.manage"), orders.handlePatchStoreOrderStatus);
+storeRouter.post("/store/orders/:id/convert", can("store.orders.manage"), can("sales.create"), orders.handleConvertStoreOrder);
+storeRouter.post("/store/orders/:id/cancel", can("store.orders.manage"), orders.handleCancelStoreOrder);

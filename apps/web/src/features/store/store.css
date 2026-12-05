@@ -18,3 +18,12 @@
 @media (max-width: 700px) { .store-form { grid-template-columns: 1fr; } }
 .store-toolbar select { width: auto; min-width: 170px; }
 .store-noimg { display: block; color: #b4691f; font-size: 11px; margin-top: 4px; }
+.store-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eee; color: #444; }
+.store-status-new { background: #e3eefc; color: #1f4f8f; }
+.store-status-preparing { background: #fff1d6; color: #8a5a00; }
+.store-status-shipped { background: #e8e1fa; color: #5233a3; }
+.store-status-delivered { background: #dff3e5; color: #1f6b3a; }
+.store-status-cancelled { background: #f9e0e0; color: #9b2a2a; }
+.store-date { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.store-order-head { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.store-totals { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 10px; }

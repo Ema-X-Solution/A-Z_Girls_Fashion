@@ -467,6 +467,7 @@ model Sale {
   payments SalePayment[]
   returns SaleReturn[]
   replacementExchange Exchange?
+  storeOrder StoreOrder?
   @@index([createdAt])
   @@index([userId,createdAt])
   @@index([customerId,createdAt])
@@ -800,9 +801,11 @@ model StoreOrder {
   paymobOrderId String?
   paymobTransactionId String?
   paidAt DateTime?
+  saleId String? @unique @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   customer Customer? @relation(fields:[customerId], references:[id], onDelete: SetNull)
+  sale Sale? @relation(fields:[saleId], references:[id], onDelete: SetNull)
   items StoreOrderItem[]
   @@index([status, createdAt])
   @@index([customerPhone])

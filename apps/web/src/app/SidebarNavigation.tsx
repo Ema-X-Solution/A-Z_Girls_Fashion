@@ -109,6 +109,12 @@ export const nav = [
     permission: "store.products.manage",
     icon: Store,
   },
+  {
+    path: "/store/orders",
+    title: "طلبات المتجر",
+    permission: "store.orders.view",
+    icon: Receipt,
+  },
   { path: "/users", title: ar.users, permission: "users.manage", icon: Users },
   {
     path: "/roles",
@@ -170,7 +176,7 @@ export const navGroups = [
     id: "store",
     title: "المتجر",
     icon: Store,
-    paths: ["/store/products"],
+    paths: ["/store/products", "/store/orders"],
   },
   {
     id: "admin",
