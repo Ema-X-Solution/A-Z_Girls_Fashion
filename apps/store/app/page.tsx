@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // The home page is the root segment, where the layout's title template does not
 // reach, so its title carries the brand itself.
-const homeTitle = "فساتين وملابس بناتي";
+const homeTitle = "فساتين وملابس وأحذية وشنط وإكسسوارات بناتي";
 export const metadata: Metadata = {
   title: `${homeTitle} | ${brandName}`,
   description: brandDescription,

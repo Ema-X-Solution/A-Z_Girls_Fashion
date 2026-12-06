@@ -13,7 +13,7 @@ export const brandName = "A&Z Girls Fashion";
 // The one-line promise the store makes, reused by the home page, category and
 // product fallbacks so every share card and search result reads the same.
 export const brandDescription =
-  "فساتين وملابس بناتي مختارة بعناية بأسعار حلوة، وتوصيل لكل محافظات مصر مع الدفع عند الاستلام.";
+  "فساتين وملابس وأحذية وشنط وإكسسوارات بناتي مختارة بعناية بأسعار حلوة، وتوصيل لكل محافظات مصر مع الدفع عند الاستلام.";
 
 // Share cards are 1200x630; the size keeps scrapers from guessing.
 export const shareImageSize = { width: 1200, height: 630 };
