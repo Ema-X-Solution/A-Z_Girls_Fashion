@@ -1,0 +1,133 @@
+/* Supplier item flow tab: one collapsible section per supplier, the lines of
+   every size/color under it, and the variance column that explains a gap
+   between received, sold and the stock on hand. */
+.supplier-flow-toolbar {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.supplier-flow-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 12px;
+  color: #777;
+}
+.supplier-flow-date input {
+  border: 1px solid #e5e5e8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  background: white;
+  color: #24272c;
+}
+.supplier-flow-group {
+  margin: 14px 22px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: white;
+  overflow: hidden;
+}
+.supplier-flow-group:last-of-type {
+  margin-bottom: 22px;
+}
+.supplier-flow-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.supplier-flow-head:hover {
+  background: #faf9f6;
+}
+.supplier-flow-head strong {
+  font-size: 14px;
+}
+.supplier-flow-count {
+  font-size: 11px;
+  color: #9a9a9a;
+}
+.supplier-flow-totals {
+  display: flex;
+  gap: 16px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: #777;
+}
+.supplier-flow-totals b {
+  color: #24272c;
+  font-weight: 600;
+}
+.supplier-flow-group .chevron {
+  flex: none;
+  color: #b3a06a;
+  transform: rotate(-90deg);
+  transition: transform 0.18s ease;
+}
+.supplier-flow-group .chevron.open {
+  transform: rotate(0);
+}
+.supplier-flow-group table small {
+  display: block;
+  font-size: 10px;
+  color: #a3a3a3;
+}
+.supplier-flow-group .flow-gap {
+  color: #b4453a;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .supplier-flow-date {
+  color: #92959f;
+}
+[data-theme="dark"] .supplier-flow-date input {
+  background: #1d1f24;
+  border-color: #2a2c34;
+  color: #ece9e2;
+}
+[data-theme="dark"] .supplier-flow-group {
+  background: #16171b;
+}
+[data-theme="dark"] .supplier-flow-head:hover {
+  background: #1d1f24;
+}
+[data-theme="dark"] .supplier-flow-totals {
+  color: #92959f;
+}
+[data-theme="dark"] .supplier-flow-totals b {
+  color: #ece9e2;
+}
+[data-theme="dark"] .supplier-flow-group .flow-gap {
+  color: #e08a7c;
+}
+
+@media (max-width: 700px) {
+  .supplier-flow-group {
+    margin-inline: 10px;
+  }
+  .supplier-flow-head {
+    flex-wrap: wrap;
+  }
+  .supplier-flow-totals {
+    margin-inline-start: 0;
+    width: 100%;
+    gap: 12px;
+  }
+}
+
+.supplier-flow-location {
+  min-width: 220px;
+  flex: 1;
+}
+.supplier-flow-note {
+  margin: 0;
+  padding: 10px 22px 14px;
+  border-bottom: 1px solid var(--border);
+}

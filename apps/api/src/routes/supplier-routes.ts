@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requirePermission as can } from "../middleware/auth.js";
 import * as controllers from "../controllers/supplier-routes.controller.js";
+import * as purchaseReturns from "../controllers/purchase-returns.controller.js";
 
 export const supplierRoutes = Router();
 
@@ -57,4 +58,16 @@ supplierRoutes.get(
   "/suppliers/:id/returns",
   can("suppliers.manage"),
   controllers.handleGetSuppliersByIdReturns,
+);
+
+supplierRoutes.get(
+  "/purchase-returns",
+  can("purchases.view", "purchases.preview"),
+  purchaseReturns.handleGetPurchaseReturns,
+);
+
+supplierRoutes.get(
+  "/purchase-returns/:id",
+  can("purchases.view", "purchases.preview"),
+  purchaseReturns.handleGetPurchaseReturnById,
 );

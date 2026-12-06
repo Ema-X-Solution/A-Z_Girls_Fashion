@@ -102,6 +102,7 @@ model CashShift {
   sales Sale[]
   movements CashMovement[]
   supplierPayments SupplierPayment[]
+  purchaseReturns PurchaseReturn[]
   @@index([userId,closedAt])
 }
 model CashMovement {
@@ -371,12 +372,19 @@ model PurchaseReturn {
   invoiceId String @db.Uuid
   reason String
   total Decimal @db.Decimal(18,2)
+  // CREDIT settles against the supplier balance; CASH means the supplier paid
+  // the value back at the drawer, so the money movement is recorded too.
+  refundMethod String @default("CREDIT")
+  refundAmount Decimal @default(0) @db.Decimal(18,2)
+  shiftId String? @db.Uuid
   createdBy String @db.Uuid
   createdAt DateTime @default(now())
   supplier Supplier @relation(fields:[supplierId],references:[id])
   invoice SupplierInvoice @relation(fields:[invoiceId],references:[id])
+  shift CashShift? @relation(fields:[shiftId],references:[id])
   items PurchaseReturnItem[]
   @@index([supplierId,createdAt])
+  @@index([createdAt])
 }
 model PurchaseReturnItem {
   id String @id @default(uuid()) @db.Uuid
