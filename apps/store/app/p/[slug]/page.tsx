@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getProduct, type Product } from "@/lib/api";
+import { getProduct, money, type Product } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { ProductDetail } from "@/components/ProductDetail";
-import { absoluteUrl, brandName, shareImage } from "@/lib/seo";
+import { absoluteUrl, brandName, shareImage, shareImageSize } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -16,24 +16,34 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const product = await getProduct(slug).catch(() => null);
   if (!product) return { title: t(lang, "product.missing"), robots: { index: false, follow: false } };
   const seo = product.seo;
-  const title = lang === "en" ? seo?.titleEn || seo?.titleAr : seo?.titleAr || seo?.titleEn;
-  const description = lang === "en" ? seo?.descriptionEn || seo?.descriptionAr : seo?.descriptionAr || seo?.descriptionEn;
-  const image = shareImage(seo?.image ?? product.images[0]?.url);
+  const seoTitle = lang === "en" ? seo?.titleEn || seo?.titleAr : seo?.titleAr || seo?.titleEn;
+  // A dashboard title is the owner's call and goes as written; otherwise the name
+  // plus the price is what a shopper scans for. The layout adds the brand after.
+  const title = seo?.customTitle && seoTitle ? seoTitle : `${product.title} - ${money(product.price)}`;
+  const description = (
+    (lang === "en" ? seo?.descriptionEn || seo?.descriptionAr : seo?.descriptionAr || seo?.descriptionEn) ||
+    product.description ||
+    `${product.title} بسعر ${money(product.price)} من ${brandName}، بتوصيل لكل محافظات مصر والدفع عند الاستلام.`
+  ).slice(0, 300);
+  const ownImage = seo?.image ?? product.images[0]?.url;
+  const image = shareImage(ownImage);
   const canonical = absoluteUrl(`/p/${product.slug}`);
   return {
-    title: `${title || product.title} | ${brandName}`,
-    description: (description || "").slice(0, 300),
+    title,
+    description,
     alternates: { canonical },
     openGraph: {
       type: "website",
       url: canonical,
       siteName: brandName,
-      title: title || product.title,
-      description: (description || "").slice(0, 300),
-      images: [{ url: image, alt: title || product.title }],
+      title: `${title} | ${brandName}`,
+      description,
+      // The 1200x630 size only belongs to the store's own share card; a product
+      // photo keeps its own proportions.
+      images: [{ url: image, alt: title, ...(ownImage && ownImage.trim() ? {} : shareImageSize) }],
       locale: lang === "en" ? "en_US" : "ar_EG",
     },
-    twitter: { card: "summary_large_image", title: title || product.title, description: (description || "").slice(0, 200), images: [image] },
+    twitter: { card: "summary_large_image", title: `${title} | ${brandName}`, description: description.slice(0, 200), images: [image] },
   };
 }
 

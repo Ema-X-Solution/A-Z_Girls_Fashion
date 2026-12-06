@@ -62,6 +62,8 @@ export type ProductSeo = {
   descriptionAr: string;
   descriptionEn: string;
   image: string | null;
+  // The owner wrote a store title in the dashboard, so it is used as it is.
+  customTitle: boolean;
   updatedAt: string | null;
 };
 export type Product = {

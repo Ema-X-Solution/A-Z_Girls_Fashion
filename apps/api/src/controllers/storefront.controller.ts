@@ -123,8 +123,11 @@ const listQuery = z.object({
 });
 
 async function categoryIdOf(value: string) {
+  const id = uuidLike(value);
   const bySlug = await db.category.findFirst({
-    where: { OR: [{ storeSlug: value }, { id: uuidLike(value) }] },
+    // An empty id would be cast to uuid and rejected by Postgres, so a slug-only
+    // lookup must not carry the id branch at all.
+    where: id ? { OR: [{ storeSlug: value }, { id }] } : { storeSlug: value },
     select: { id: true },
   });
   return bySlug?.id ?? null;
@@ -272,6 +275,9 @@ export const handleGetStorefrontProduct: RequestHandler = route(async (req, res)
         descriptionEn:
           (product as any).storeDescEn || (product as any).description || (product as any).nameEn || (product as any).nameAr || "",
         image: (product as any).storeImages?.[0]?.url ?? (product as any).imageUrl ?? null,
+        // True only when the owner wrote a store title; otherwise the name is the
+        // title and the store can add the price to it.
+        customTitle: !!((product as any).storeTitleAr || (product as any).storeTitleEn),
         updatedAt: (product as any).updatedAt ?? null,
       },
       category: {
