@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getCategories } from "@/lib/api";
 import { getLang } from "@/lib/lang";
 import { t } from "@/lib/i18n";
-import { absoluteUrl, brandName } from "@/lib/seo";
+import { absoluteUrl, brandDescription, brandName, shareImage, shareImageSize } from "@/lib/seo";
 
 // Category pages are client-rendered, so their metadata comes from this server
 // layout: the category's own SEO title and description when the owner filled them.
@@ -18,14 +18,30 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ? category.seo?.descriptionEn || category.seo?.descriptionAr
       : category.seo?.descriptionAr || category.seo?.descriptionEn
     : "";
-  const title = `${seoTitle || label} | ${brandName}`;
-  const description = (seoDescription || `${label} - ${brandName}`).slice(0, 300);
+  // The layout's title template adds "| A&Z Girls Fashion", so this title must
+  // not carry the brand or it lands twice.
+  const title = seoTitle || label;
+  const description = (seoDescription || `${label} من ${brandName}: ${brandDescription}`).slice(0, 300);
   const canonical = absoluteUrl(`/c/${category?.slug ?? id}`);
   return {
     title,
     description,
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, siteName: brandName, title, description, locale: lang === "en" ? "en_US" : "ar_EG" },
+    openGraph: {
+      type: "website",
+      url: canonical,
+      siteName: brandName,
+      title: `${title} | ${brandName}`,
+      description,
+      images: [{ url: shareImage(null), ...shareImageSize, alt: brandName }],
+      locale: lang === "en" ? "en_US" : "ar_EG",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | ${brandName}`,
+      description,
+      images: [shareImage(null)],
+    },
   };
 }
 

@@ -74,7 +74,7 @@ export async function storeWarehouseIds(client: any): Promise<string[]> {
   const settings = await client.storeSettings.findUnique({ where: { id: "default" } });
   const chosen: string[] = settings?.storeLocationIds ?? [];
   if (chosen.length) return chosen;
-  const first = await client.stockLocation.findFirst({ orderBy: { createdAt: "asc" } });
+  const first = await client.stockLocation.findFirst({ orderBy: { name: "asc" } });
   return first ? [first.id as string] : [];
 }
 

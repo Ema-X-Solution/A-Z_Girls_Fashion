@@ -12,22 +12,37 @@ import { getTheme } from "@/lib/theme-cookie";
 import { getStore } from "@/lib/api";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { brandName, shareImage, siteUrl } from "@/lib/seo";
+import { brandDescription, brandName, shareImage, shareImageSize, siteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: brandName, template: `%s | ${brandName}` },
-  description: "فساتين وملابس بناتي بأسعار حلوة وتوصيل لكل المحافظات.",
+  description: brandDescription,
   applicationName: brandName,
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/brand/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/brand/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     type: "website",
+    url: siteUrl,
     siteName: brandName,
     title: brandName,
-    description: "فساتين وملابس بناتي بأسعار حلوة وتوصيل لكل المحافظات.",
-    images: [shareImage(null)],
+    description: brandDescription,
+    images: [{ url: shareImage(null), ...shareImageSize, alt: brandName }],
     locale: "ar_EG",
   },
-  twitter: { card: "summary_large_image" },
+  twitter: {
+    card: "summary_large_image",
+    title: brandName,
+    description: brandDescription,
+    images: [shareImage(null)],
+  },
   robots: { index: true, follow: true },
 };
 

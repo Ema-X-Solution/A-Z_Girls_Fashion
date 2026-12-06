@@ -1,10 +1,36 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getProducts, type Card } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { ProductCard } from "@/components/ProductCard";
+import { brandDescription, brandName, shareImage, shareImageSize } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+// The home page is the root segment, where the layout's title template does not
+// reach, so its title carries the brand itself.
+const homeTitle = "فساتين وملابس بناتي";
+export const metadata: Metadata = {
+  title: `${homeTitle} | ${brandName}`,
+  description: brandDescription,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: brandName,
+    title: `${homeTitle} | ${brandName}`,
+    description: brandDescription,
+    images: [{ url: shareImage(null), ...shareImageSize, alt: brandName }],
+    locale: "ar_EG",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${homeTitle} | ${brandName}`,
+    description: brandDescription,
+    images: [shareImage(null)],
+  },
+};
 
 export default async function HomePage() {
   const lang = await getLang();
