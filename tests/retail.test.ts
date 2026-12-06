@@ -340,6 +340,18 @@ describe.sequential("real PostgreSQL retail workflows", () => {
     // the shared-device picker; the test cashier holds both roles.
     const arabicCashier = roles.find((v) => v.name === "كاشير");
     expect(arabicCashier).toBeTruthy();
+    // Purchase returns are owner-only by default. This suite covers the return
+    // flows as a user who was granted the permission from the roles screen; the
+    // owner-only default itself is asserted in purchase-return-integration.test.ts.
+    await db.rolePermission.createMany({
+      data: [
+        {
+          roleId: roles.find((v) => v.name === "MANAGER")!.id,
+          permissionKey: "purchases.return",
+        },
+      ],
+      skipDuplicates: true,
+    });
     for (const [name, email, role] of [
       ["Manager", "manager@example.test", "MANAGER"],
       ["Cashier", "cashier@example.test", "CASHIER"],

@@ -49,8 +49,7 @@ supplierRoutes.get(
 
 supplierRoutes.post(
   "/supplier-invoices/:id/returns",
-  can("suppliers.manage"),
-  can("purchases.receive"),
+  can("purchases.return"),
   controllers.handlePostSupplierInvoicesByIdReturns,
 );
 

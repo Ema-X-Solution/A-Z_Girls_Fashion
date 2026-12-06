@@ -61,7 +61,8 @@ export function Purchases() {
     [tab, setTab] = useState<"orders" | "returns">("orders"),
     action = useAction(),
     create = useAllowed("purchases.create"),
-    receive = useAllowed("purchases.receive");
+    receive = useAllowed("purchases.receive"),
+    canReturn = useAllowed("purchases.return");
   return (
     <>
       <Header
@@ -76,14 +77,16 @@ export function Purchases() {
         )}
       </Header>
       <div className="tabs purchase-tabs">
-        {[
-          ["orders", "أوامر الشراء"],
-          ["returns", "مرتجعات المشتريات"],
-        ].map(([key, label]) => (
+        {(
+          [
+            ["orders", "أوامر الشراء"],
+            ...(canReturn ? [["returns", "مرتجعات المشتريات"]] : []),
+          ] as ["orders" | "returns", string][]
+        ).map(([key, label]) => (
           <button
             key={key}
             className={tab === key ? "active" : ""}
-            onClick={() => setTab(key as "orders" | "returns")}
+            onClick={() => setTab(key)}
           >
             {label}
           </button>
@@ -349,7 +352,7 @@ export function Purchases() {
                   عرض PDF
                 </a>
               </Button>
-              {receive &&
+              {canReturn &&
                 ["RECEIVED", "PARTIAL"].includes(preview.status) && (
                   <Button
                     variant="outline"

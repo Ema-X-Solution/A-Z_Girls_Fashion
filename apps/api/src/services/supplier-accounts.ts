@@ -1,4 +1,5 @@
 import { exactOutCost } from "./fifo.js";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { id, money, paymentMethods } from "@az/shared";
 import { type Tx, assert, audit } from "../lib/db.js";
@@ -12,6 +13,11 @@ export async function lockSupplier(tx: Tx, supplierId: string) {
   assert(supplier, "NOT_FOUND", "Supplier not found", 404);
   return supplier;
 }
+// A return lowers the supplier payable only by the part that stayed on the
+// account. Whatever the supplier handed back in cash was settled at the drawer,
+// so counting the whole return here would move the payable twice.
+const netReturned = (row?: { _sum: { total: any; refundAmount: any } }) =>
+  D(row?._sum.total ?? 0).minus(D(row?._sum.refundAmount ?? 0));
 export async function supplierBalance(tx: Tx, supplierId: string) {
   const supplier = await tx.supplier.findUniqueOrThrow({
     where: { id: supplierId },
@@ -26,11 +32,11 @@ export async function supplierBalance(tx: Tx, supplierId: string) {
     }),
     credits = await tx.purchaseReturn.aggregate({
       where: { supplierId },
-      _sum: { total: true },
+      _sum: { total: true, refundAmount: true },
     });
   const invoiced = invoices._sum.total ?? D(0),
     paid = payments._sum.amount ?? D(0),
-    returned = credits._sum.total ?? D(0);
+    returned = netReturned(credits);
   return {
     openingBalance: supplier.openingBalance.toFixed(2),
     invoiced: invoiced.toFixed(2),
@@ -41,6 +47,51 @@ export async function supplierBalance(tx: Tx, supplierId: string) {
       .minus(paid)
       .minus(returned)
       .toFixed(2),
+  };
+}
+// Payments are recorded against the supplier, not against one invoice, so an
+// invoice counts as paid when the account has nothing outstanding up to and
+// including it: opening balance + its invoices − payments − credit returns.
+// A cash refund is only allowed once that is true, because otherwise the return
+// would have to come off the payable instead.
+export async function invoicePaymentState(tx: Tx, invoiceId: string) {
+  const invoice = await tx.supplierInvoice.findUniqueOrThrow({
+      where: { id: invoiceId },
+      select: { id: true, supplierId: true, createdAt: true },
+    }),
+    supplier = await tx.supplier.findUniqueOrThrow({
+      where: { id: invoice.supplierId },
+      select: { openingBalance: true },
+    }),
+    upTo: Prisma.SupplierInvoiceWhereInput = {
+      OR: [
+        { createdAt: { lt: invoice.createdAt } },
+        { createdAt: invoice.createdAt, id: { lte: invoice.id } },
+      ],
+    },
+    [invoiced, payments, credits] = await Promise.all([
+      tx.supplierInvoice.aggregate({
+        where: { supplierId: invoice.supplierId, ...upTo },
+        _sum: { total: true },
+      }),
+      tx.supplierPayment.aggregate({
+        where: { supplierId: invoice.supplierId },
+        _sum: { amount: true },
+      }),
+      tx.purchaseReturn.aggregate({
+        where: { supplierId: invoice.supplierId, invoice: { is: upTo } },
+        _sum: { total: true, refundAmount: true },
+      }),
+    ]),
+    outstanding = supplier.openingBalance
+      .plus(invoiced._sum.total ?? 0)
+      .minus(payments._sum.amount ?? 0)
+      .minus(netReturned(credits));
+  return {
+    invoiced: (invoiced._sum.total ?? D(0)).toFixed(2),
+    paid: (payments._sum.amount ?? D(0)).toFixed(2),
+    outstanding: outstanding.toFixed(2),
+    paidInFull: outstanding.lte(0),
   };
 }
 export async function supplierList(
@@ -83,7 +134,7 @@ export async function supplierList(
     credits = await tx.purchaseReturn.groupBy({
       by: ["supplierId"],
       where: { supplierId: { in: ids } },
-      _sum: { total: true },
+      _sum: { total: true, refundAmount: true },
     });
   return {
     data: suppliers.map((s) => ({
@@ -91,7 +142,7 @@ export async function supplierList(
       currentBalance: s.openingBalance
         .plus(invoices.find((i) => i.supplierId === s.id)?._sum.total ?? 0)
         .minus(payments.find((p) => p.supplierId === s.id)?._sum.amount ?? 0)
-        .minus(credits.find((c) => c.supplierId === s.id)?._sum.total ?? 0)
+        .minus(netReturned(credits.find((c) => c.supplierId === s.id)))
         .toFixed(2),
     })),
     total,
@@ -159,7 +210,8 @@ export const purchaseReturnSchema = z
   .object({
     reason: z.string().min(3).max(1000),
     // CREDIT leaves the value on the supplier balance; CASH means he handed the
-    // money back at the drawer, so the return records a cash movement too.
+    // money back at the drawer, so the return records a cash movement too. Cash
+    // is only allowed once the invoice is paid (see returnPurchase).
     refund: z.enum(["CREDIT", "CASH"]).default("CREDIT"),
     shiftId: id.optional(),
     items: z
@@ -197,6 +249,14 @@ export async function returnPurchase(
   assert(invoice, "NOT_FOUND", "Supplier invoice not found", 404);
   await lockSupplier(tx, invoice.supplierId);
   await tx.$queryRaw`SELECT id FROM "SupplierInvoice" WHERE id=${invoiceId}::uuid FOR UPDATE`;
+  // Cash only comes back when there is nothing left on the account to net the
+  // return against; an open invoice has to be settled by reducing the payable.
+  const settlement = await invoicePaymentState(tx, invoiceId);
+  assert(
+    input.refund !== "CASH" || settlement.paidInFull,
+    "PURCHASE_RETURN_UNPAID_CASH",
+    "الفاتورة لسه عليها مستحقات، فمينفعش استرداد نقدي. ارجع القيمة على حساب المورد بدل الكاش.",
+  );
   const returnId = crypto.randomUUID();
   let total = D(0);
   const lines = [];
@@ -318,7 +378,7 @@ export async function supplierStatement(
       SELECT id, 0 AS priority, "createdAt", 'OPENING'::text AS type, ''::text AS reference, 'Opening balance'::text AS description, "openingBalance" AS debit, 0::numeric AS credit FROM "Supplier" WHERE id=${supplierId}::uuid
       UNION ALL SELECT id,1,"createdAt",'INVOICE',number::text,'Purchase receipt invoice',total,0::numeric FROM "SupplierInvoice" WHERE "supplierId"=${supplierId}::uuid
       UNION ALL SELECT id,1,"createdAt",'PAYMENT',reference,notes,0::numeric,amount FROM "SupplierPayment" WHERE "supplierId"=${supplierId}::uuid
-      UNION ALL SELECT id,1,"createdAt",'RETURN',number::text,reason,0::numeric,total FROM "PurchaseReturn" WHERE "supplierId"=${supplierId}::uuid
+      UNION ALL SELECT id,1,"createdAt",'RETURN',number::text,CASE WHEN "refundAmount">0 THEN reason||' — استرداد نقدي '||"refundAmount"::text ELSE reason END,0::numeric,total-"refundAmount" FROM "PurchaseReturn" WHERE "supplierId"=${supplierId}::uuid
     ), ledger AS (SELECT *,SUM(debit-credit) OVER (ORDER BY priority,"createdAt",id ROWS UNBOUNDED PRECEDING) AS balance FROM entries)
     SELECT id,"createdAt",type,reference,description,debit,credit,balance FROM ledger ORDER BY priority,"createdAt",id LIMIT ${limit} OFFSET ${offset}`;
   const counts = await Promise.all([

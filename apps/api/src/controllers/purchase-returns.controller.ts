@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db, assert } from "../lib/db.js";
 import { route, uuid, page } from "../utils/http.js";
+import { invoicePaymentState } from "../services/supplier-accounts.js";
 
 const variantSelect = {
   sku: true,
@@ -37,12 +38,18 @@ export const handleGetPurchaseReturnContext: RequestHandler = route(
       select: { variantId: true, quantity: true },
     });
     const stockOf = new Map(balances.map((b) => [b.variantId, b.quantity]));
+    // Whether the invoice is settled decides the settlement choice in the form:
+    // cash only when nothing is owed, otherwise the return cuts the payable.
+    const settlement = await invoicePaymentState(db, invoice.id);
     res.json({
       data: {
         invoiceId: invoice.id,
         invoiceNumber: invoice.number.toString(),
         supplierName: invoice.supplier.name,
         locationName: invoice.receipt.purchase.location.name,
+        paidInFull: settlement.paidInFull,
+        paid: settlement.paid,
+        outstanding: settlement.outstanding,
         lines: invoice.receipt.items.map((item) => ({
           receiptItemId: item.id,
           variantId: item.purchaseItem.variantId,

@@ -38,10 +38,14 @@ export function SupplierReturnDialog({
     [quantity, setQuantity] = useState<Record<string, number>>({}),
     [refund, setRefund] = useState<"CREDIT" | "CASH">("CREDIT"),
     [reason, setReason] = useState(""),
+    // Cash only comes back once the invoice is paid: on an open invoice the return
+    // has to come off the supplier balance instead.
+    paidInFull = context.data?.data?.paidInFull !== false,
+    refundMethod: "CREDIT" | "CASH" = paidInFull ? refund : "CREDIT",
     shift = useQuery({
       queryKey: ["supplier-return-shift"],
       queryFn: () => api("/shifts/current"),
-      enabled: refund === "CASH",
+      enabled: refundMethod === "CASH",
     }),
     lines: Row[] = context.data?.data?.lines ?? [],
     chosen = lines.filter((line) => (quantity[line.receiptItemId] ?? 0) > 0),
@@ -57,7 +61,7 @@ export function SupplierReturnDialog({
       chosen.length > 0 &&
       reason.trim().length >= 3 &&
       !overStock.length &&
-      (refund === "CREDIT" || !!shift.data?.data);
+      (refundMethod === "CREDIT" || !!shift.data?.data);
   if (context.isLoading) return <TableSkeleton />;
   if (context.error)
     return (
@@ -75,8 +79,8 @@ export function SupplierReturnDialog({
         submit({
           invoiceId: data.invoiceId,
           reason: reason.trim(),
-          refund,
-          ...(refund === "CASH" ? { shiftId: shift.data?.data?.id } : {}),
+          refund: refundMethod,
+          ...(refundMethod === "CASH" ? { shiftId: shift.data?.data?.id } : {}),
           items: chosen.map((line) => ({
             receiptItemId: line.receiptItemId,
             quantity: quantity[line.receiptItemId]!,
@@ -147,16 +151,23 @@ export function SupplierReturnDialog({
           راجع المخزون.
         </p>
       ))}
-      <Field label="التسوية">
-        <select
-          value={refund}
-          onChange={(e) => setRefund(e.target.value as "CREDIT" | "CASH")}
-        >
-          <option value="CREDIT">على رصيد المورد (مديونيته تقل)</option>
-          <option value="CASH">استرداد نقدي (يتسجل في الخزنة)</option>
-        </select>
-      </Field>
-      {refund === "CASH" && (
+      {paidInFull ? (
+        <Field label="التسوية">
+          <select
+            value={refund}
+            onChange={(e) => setRefund(e.target.value as "CREDIT" | "CASH")}
+          >
+            <option value="CREDIT">على رصيد المورد (مديونيته تقل)</option>
+            <option value="CASH">استرداد نقدي (يتسجل في الخزنة)</option>
+          </select>
+        </Field>
+      ) : (
+        <p className="note">
+          الفاتورة لسه عليها مستحقات، فالمرتجع بيتخصم من حساب المورد بس ومفيش
+          كاش بيتحرك.
+        </p>
+      )}
+      {refundMethod === "CASH" && (
         <p className="notice">
           {shift.data?.data
             ? "سيُسجل المبلغ في ورديتك المفتوحة."
