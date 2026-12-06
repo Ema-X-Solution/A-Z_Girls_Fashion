@@ -8,6 +8,7 @@ import { patch, post } from "../../api";
 import { formatDigits, ar, formatDate, formatMoney as fm } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { StockDocuments } from "./StockDocuments";
+import { SupplierFlow } from "./SupplierFlow";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { useAction } from "../../app/notifications";
 import { useData, useAllowed } from "../../hooks/useData";
@@ -69,7 +70,7 @@ export function Inventory() {
           : `/inventory/stock-counts?${paging.query}`,
     query = useData(
       path,
-      tab !== "documents",
+      tab !== "documents" && tab !== "flow",
       tab === "balances" ? searchPending : false,
     ),
     action = useAction(),
@@ -98,6 +99,7 @@ export function Inventory() {
             ["movements", "سجل الحركات"],
             ["documents", "التحويلات والتالف والتسويات"],
             ...(count ? [["counts", "جلسات الجرد"]] : []),
+            ["flow", "حركة الأصناف بالمورد"],
           ].map(([k, label]) => (
             <button
               className={tab === k ? "active" : ""}
@@ -174,6 +176,8 @@ export function Inventory() {
 
         {tab === "documents" ? (
           <StockDocuments />
+        ) : tab === "flow" ? (
+          <SupplierFlow />
         ) : query.isLoading ? (
           <TableSkeleton />
         ) : query.error ? (

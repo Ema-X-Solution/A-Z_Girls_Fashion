@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requirePermission as can } from "../middleware/auth.js";
 import * as controllers from "../controllers/inventory.controller.js";
+import { handleGetSupplierFlow } from "../controllers/supplier-flow.controller.js";
 
 export const inventoryRouter = Router();
 
@@ -8,6 +9,12 @@ inventoryRouter.get(
   "/inventory",
   can("inventory.view"),
   controllers.handleGetInventory,
+);
+
+inventoryRouter.get(
+  "/inventory/supplier-flow",
+  can("inventory.view"),
+  handleGetSupplierFlow,
 );
 
 inventoryRouter.get(

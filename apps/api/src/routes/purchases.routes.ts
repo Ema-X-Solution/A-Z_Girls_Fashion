@@ -2,6 +2,7 @@ import { handlePurchaseItemOptions } from "../controllers/purchase-item-options.
 import { Router } from "express";
 import { requirePermission as can } from "../middleware/auth.js";
 import * as controllers from "../controllers/purchases.controller.js";
+import { handleGetPurchaseReturnContext } from "../controllers/purchase-returns.controller.js";
 
 export const purchasesRouter = Router();
 
@@ -51,6 +52,12 @@ purchasesRouter.post(
   "/purchases/:id/receive",
   can("purchases.receive"),
   controllers.handlePostPurchasesByIdReceive,
+);
+
+purchasesRouter.get(
+  "/purchases/:id/return-context",
+  can("purchases.receive"),
+  handleGetPurchaseReturnContext,
 );
 
 purchasesRouter.get(

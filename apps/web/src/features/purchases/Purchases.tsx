@@ -5,7 +5,7 @@ import { usePagination } from "../../hooks/usePagination";
 import { variantOption } from "@az/shared";
 import "./purchases.css";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Eye, Printer, Trash2, FileText, Pencil } from "lucide-react";
+import { Plus, Eye, Printer, Trash2, FileText, Pencil, RotateCcw } from "lucide-react";
 import { post, patch, del } from "../../api";
 import { SmartSelect } from "../../components/application/SmartSelect";
 import {
@@ -27,6 +27,8 @@ import {
 } from "../../components/application/Primitives";
 import { type Row } from "../../app/types";
 import { arabicFormValidation } from "../../components/application/arabicFormValidation";
+import { PurchaseReturns } from "./PurchaseReturns";
+import { SupplierReturnDialog, type ReturnInput } from "./SupplierReturnDialog";
 
 const fm = (v: unknown) => baseMoney(v, "latn");
 const formatDate = (v: unknown) => baseDate(v, "latn");
@@ -55,6 +57,8 @@ export function Purchases() {
     [editing, setEditing] = useState<Row | null>(null),
     [deleting, setDeleting] = useState<Row | null>(null),
     [preview, setPreview] = useState<Row | null>(null),
+    [returning, setReturning] = useState<Row | null>(null),
+    [tab, setTab] = useState<"orders" | "returns">("orders"),
     action = useAction(),
     create = useAllowed("purchases.create"),
     receive = useAllowed("purchases.receive");
@@ -71,8 +75,24 @@ export function Purchases() {
           </Button>
         )}
       </Header>
+      <div className="tabs purchase-tabs">
+        {[
+          ["orders", "أوامر الشراء"],
+          ["returns", "مرتجعات المشتريات"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            className={tab === key ? "active" : ""}
+            onClick={() => setTab(key as "orders" | "returns")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <section className="panel">
-        {query.isLoading ? (
+        {tab === "returns" ? (
+          <PurchaseReturns />
+        ) : query.isLoading ? (
           <TableSkeleton />
         ) : query.error ? (
           <ErrorState error={query.error} retry={() => void query.refetch()} />
@@ -329,6 +349,19 @@ export function Purchases() {
                   عرض PDF
                 </a>
               </Button>
+              {receive &&
+                ["RECEIVED", "PARTIAL"].includes(preview.status) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReturning(preview);
+                      setPreview(null);
+                    }}
+                  >
+                    <RotateCcw size={17} />
+                    مرتجع للمورد
+                  </Button>
+                )}
             </div>
           </>
         )}
@@ -368,6 +401,34 @@ export function Purchases() {
               {ar.cancel}
             </Button>
           </div>
+        )}
+      </Modal>
+      <Modal
+        title="مرتجع للمورد"
+        open={!!returning}
+        onClose={() => setReturning(null)}
+      >
+        {returning && (
+          <SupplierReturnDialog
+            order={returning}
+            busy={action.busy}
+            submit={(input: ReturnInput) =>
+              void action.run(
+                () =>
+                  post(
+                    `/supplier-invoices/${input.invoiceId}/returns`,
+                    {
+                      reason: input.reason,
+                      refund: input.refund,
+                      ...(input.shiftId ? { shiftId: input.shiftId } : {}),
+                      items: input.items,
+                    },
+                    crypto.randomUUID(),
+                  ),
+                () => setReturning(null),
+              )
+            }
+          />
         )}
       </Modal>
       <Modal

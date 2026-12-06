@@ -158,6 +158,10 @@ export async function paySupplier(
 export const purchaseReturnSchema = z
   .object({
     reason: z.string().min(3).max(1000),
+    // CREDIT leaves the value on the supplier balance; CASH means he handed the
+    // money back at the drawer, so the return records a cash movement too.
+    refund: z.enum(["CREDIT", "CASH"]).default("CREDIT"),
+    shiftId: id.optional(),
     items: z
       .array(
         z.object({
@@ -171,6 +175,10 @@ export const purchaseReturnSchema = z
   .refine(
     (v) => new Set(v.items.map((i) => i.receiptItemId)).size === v.items.length,
     "Duplicate receipt items",
+  )
+  .refine(
+    (v) => v.refund === "CREDIT" || !!v.shiftId,
+    "A cash refund needs the open shift it was paid from",
   );
 export async function returnPurchase(
   tx: Tx,
@@ -257,6 +265,10 @@ export async function returnPurchase(
     });
     total = total.plus(amount);
   }
+  const cash = input.refund === "CASH";
+  if (cash) {
+    await activeShift(tx, input.shiftId!, actor);
+  }
   const returned = await tx.purchaseReturn.create({
     data: {
       id: returnId,
@@ -264,15 +276,31 @@ export async function returnPurchase(
       invoiceId,
       reason: input.reason,
       total: round(total),
+      refundMethod: input.refund,
+      refundAmount: cash ? round(total) : D(0),
+      shiftId: cash ? input.shiftId : null,
       createdBy: actor.id,
       items: { create: lines },
     },
     include: { items: true },
   });
+  if (cash)
+    // The supplier pays the value back, so the drawer gains it.
+    await tx.cashMovement.create({
+      data: {
+        shiftId: input.shiftId!,
+        userId: actor.id,
+        type: "SUPPLIER_RETURN",
+        amount: round(total),
+        reference: returned.id,
+        reason: `Supplier return refund: ${invoice.supplierId}`,
+      },
+    });
   await audit(tx, actor.id, "SUPPLIER_RETURN", returned.id, {
     supplierId: invoice.supplierId,
     invoiceId,
     total: total.toFixed(2),
+    refund: input.refund,
   });
   return returned;
 }
