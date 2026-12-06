@@ -167,8 +167,36 @@ describe("purchase return for a supplier", () => {
     expect(await stockOf(v1.id)).toBe(5);
   });
 
-  it("pays one piece back in cash and records the drawer movement", async () => {
+  it("refuses a cash refund while the invoice still has a payable", async () => {
     const context = await get(owner, `/purchases/${purchase.body.data.id}/return-context`);
+    expect(context.body.data.paidInFull).toBe(false);
+    expect(Number(context.body.data.outstanding)).toBe(1300);
+    const line = context.body.data.lines.find((l: any) => l.sku === "RET-DRESS-12");
+    const refused = await send(owner, `/supplier-invoices/${context.body.data.invoiceId}/returns`, {
+      reason: "استرداد نقدي على فاتورة غير مسددة",
+      refund: "CASH",
+      shiftId: shift.body.data.id,
+      items: [{ receiptItemId: line.receiptItemId, quantity: 1 }],
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe("PURCHASE_RETURN_UNPAID_CASH");
+    expect(await stockOf(v1.id)).toBe(5);
+    expect(Number(await balanceOf())).toBe(1300);
+    expect(await db.cashMovement.count({ where: { type: "SUPPLIER_RETURN" } })).toBe(0);
+  });
+
+  it("pays the invoice, then refunds a piece in cash without moving the payable twice", async () => {
+    const payment = await send(owner, `/suppliers/${supplier.id}/payments`, {
+      amount: "1300",
+      method: "CASH",
+      shiftId: shift.body.data.id,
+    });
+    expect(payment.status).toBe(201);
+    expect(Number(await balanceOf())).toBe(0);
+
+    const context = await get(owner, `/purchases/${purchase.body.data.id}/return-context`);
+    expect(context.body.data.paidInFull).toBe(true);
+    expect(Number(context.body.data.outstanding)).toBe(0);
     const line = context.body.data.lines.find((l: any) => l.sku === "RET-DRESS-12");
     const returned = await send(owner, `/supplier-invoices/${context.body.data.invoiceId}/returns`, {
       reason: "استرداد نقدي",
@@ -184,7 +212,15 @@ describe("purchase return for a supplier", () => {
     expect(movement.amount.toFixed(2)).toBe("100.00");
     expect(movement.shiftId).toBe(shift.body.data.id);
     expect(await stockOf(v1.id)).toBe(4);
-    expect(Number(await balanceOf())).toBe(1200);
+    // The account was settled before the return, so the cash refund must not
+    // leave a credit behind on the supplier.
+    expect(Number(await balanceOf())).toBe(0);
+    const statement = (await get(owner, `/suppliers/${supplier.id}/statement`)).body.data;
+    const returnEntries = statement.entries.filter((e: any) => e.type === "RETURN");
+    expect(returnEntries).toHaveLength(2);
+    expect(Number(returnEntries.find((e: any) => e.reference === "1").credit).toFixed(2)).toBe("200.00");
+    expect(Number(returnEntries.find((e: any) => e.reference === "2").credit).toFixed(2)).toBe("0.00");
+    expect(returnEntries.find((e: any) => e.reference === "2").description).toContain("100");
   });
 
   it("refuses a return the shelf can no longer cover", async () => {
@@ -206,6 +242,52 @@ describe("purchase return for a supplier", () => {
     });
     expect(refused.status).toBe(409);
     expect(refused.body.error.code).toBe("INSUFFICIENT_STOCK");
+  });
+
+  it("keeps returns behind the purchases.return permission", async () => {
+    const ownerRole = await db.role.findUniqueOrThrow({
+      where: { name: "OWNER" },
+      include: { permissions: true },
+    });
+    expect(ownerRole.permissions.map((p: any) => p.permissionKey)).toContain("purchases.return");
+    const managerRole = await db.role.findUniqueOrThrow({
+      where: { name: "MANAGER" },
+      include: { permissions: true },
+    });
+    expect(managerRole.permissions.map((p: any) => p.permissionKey)).not.toContain("purchases.return");
+
+    const role = await send(owner, "/roles", {
+      name: "مشتريات بدون مرتجعات",
+      permissions: ["purchases.view", "purchases.preview", "purchases.receive", "suppliers.manage"],
+    });
+    expect(role.status).toBe(201);
+    const created = await send(owner, "/users", {
+      name: "موظف مشتريات",
+      email: "noreturn@example.test",
+      password,
+      roleIds: [role.body.data.id],
+    });
+    expect(created.status).toBe(201);
+
+    const agent = request.agent(app);
+    expect(
+      (await agent.post("/api/auth/login").set("Origin", origin).send({ email: "noreturn@example.test", password }))
+        .status,
+    ).toBe(200);
+    const limited = { agent, csrf: (await agent.get("/api/auth/me")).body.data.csrf };
+
+    const context = await get(owner, `/purchases/${purchase.body.data.id}/return-context`);
+    const line = context.body.data.lines.find((l: any) => l.remaining > 0);
+    const denied = await send(limited, `/supplier-invoices/${context.body.data.invoiceId}/returns`, {
+      reason: "محاولة بدون صلاحية المرتجعات",
+      refund: "CREDIT",
+      items: [{ receiptItemId: line.receiptItemId, quantity: 1 }],
+    });
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe("FORBIDDEN");
+    expect((await get(limited, `/purchases/${purchase.body.data.id}/return-context`)).status).toBe(403);
+    // Nothing moved on the refused attempt.
+    expect(await db.purchaseReturn.count()).toBe(2);
   });
 
   it("lists the documents in the returns tab with the same numbers", async () => {

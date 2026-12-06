@@ -144,6 +144,7 @@ export const permissionLabels: Record<string, { label: string; group: string }> 
   "purchases.preview": { label: "معاينة فواتير المشتريات قبل وبعد الاعتماد والاستلام", group: "المشتريات" },
   "purchases.create": { label: "إنشاء أوامر شراء جديدة", group: "المشتريات" },
   "purchases.receive": { label: "استلام بضاعة المشتريات بالمخزن", group: "المشتريات" },
+  "purchases.return": { label: "إنشاء مرتجعات أوامر الشراء", group: "المشتريات" },
   "suppliers.manage": { label: "إدارة بيانات وحسابات الموردين", group: "الموردون" },
   "customers.manage": { label: "إدارة بيانات ونقاط العملاء", group: "العملاء" },
   "expenses.create": { label: "تسجيل مصروف جديد", group: "المصروفات" },

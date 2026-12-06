@@ -276,7 +276,7 @@ function queryFor(
     };
   if (kind === "suppliers")
     return {
-      sql: Prisma.sql`SELECT s.name label,s.phone,s."openingBalance"::text opening,(s."openingBalance"+COALESCE((SELECT SUM(total) FROM "SupplierInvoice" WHERE "supplierId"=s.id),0)-COALESCE((SELECT SUM(amount) FROM "SupplierPayment" WHERE "supplierId"=s.id),0)-COALESCE((SELECT SUM(total) FROM "PurchaseReturn" WHERE "supplierId"=s.id),0))::text balance FROM "Supplier" s`,
+      sql: Prisma.sql`SELECT s.name label,s.phone,s."openingBalance"::text opening,(s."openingBalance"+COALESCE((SELECT SUM(total) FROM "SupplierInvoice" WHERE "supplierId"=s.id),0)-COALESCE((SELECT SUM(amount) FROM "SupplierPayment" WHERE "supplierId"=s.id),0)-COALESCE((SELECT SUM(total-"refundAmount") FROM "PurchaseReturn" WHERE "supplierId"=s.id),0))::text balance FROM "Supplier" s`,
       columns: columns(
         "label:المورد",
         "phone:الهاتف",

@@ -56,7 +56,7 @@ purchasesRouter.post(
 
 purchasesRouter.get(
   "/purchases/:id/return-context",
-  can("purchases.receive"),
+  can("purchases.return"),
   handleGetPurchaseReturnContext,
 );
 
