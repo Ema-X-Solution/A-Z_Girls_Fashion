@@ -19,7 +19,9 @@ module.exports = {
       cwd: '/srv/az-fashion/apps/store',
       script: 'node_modules/next/dist/bin/next',
       args: 'start -p 3100',
-      env: { NODE_ENV: 'production', PORT: '3100' },
+      // The store renders its pages on the server, so it needs the API's local
+      // address; without it every server-side fetch("/api/...") has no base URL.
+      env: { NODE_ENV: 'production', PORT: '3100', API_URL: 'http://127.0.0.1:3001' },
       instances: 1,
       exec_mode: 'fork',
       max_memory_restart: '512M',
