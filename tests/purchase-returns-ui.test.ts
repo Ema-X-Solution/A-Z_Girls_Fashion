@@ -185,7 +185,9 @@ beforeAll(async () => {
 
   // One partial supplier return so the returns tab and the document have data.
   const purchaseList = await get(owner, "/purchases?page=1&pageSize=25");
-  const receivedOrder = purchaseList.body.data.find((order: any) => order.status === "RECEIVED");
+  const receivedOrder = purchaseList.body.data
+    .filter((order: any) => order.status === "RECEIVED")
+    .sort((a: any, b: any) => (a.createdAt < b.createdAt ? -1 : 1))[0];
   const returnContext = await get(owner, `/purchases/${receivedOrder.id}/return-context`);
   const returnLine = returnContext.body.data.lines[0];
   const createdReturn = await send(owner, `/supplier-invoices/${returnContext.body.data.invoiceId}/returns`, {
@@ -194,7 +196,12 @@ beforeAll(async () => {
     items: [{ receiptItemId: returnLine.receiptItemId, quantity: 2 }],
   });
   if (createdReturn.status !== 200) throw new Error(JSON.stringify(createdReturn.body));
-  console.log("RETURN", createdReturn.body.data.number, createdReturn.body.data.total, returnLine.productName);
+  // The same-run check: the flow tab's "on hand" must equal the stock balances.
+  const flowCheck = await get(owner, `/inventory/supplier-flow?from=${new Date(Date.now()-86400000).toISOString()}&to=${new Date(Date.now()+86400000).toISOString()}&page=1&pageSize=25`);
+  const onHand = new Map(flowCheck.body.data.map((row: any) => [row.variantId, row.onHand]));
+  for (const balance of await db.stockBalance.findMany({ select: { variantId: true, quantity: true } }))
+    if (onHand.get(balance.variantId) !== balance.quantity)
+      throw new Error(`flow onHand ${onHand.get(balance.variantId)} != stock balance ${balance.quantity} for ${balance.variantId}`);
 
   apiServer = app.listen(apiPort, "127.0.0.1");
   await new Promise<void>((done) => apiServer.once("listening", () => done()));
@@ -210,10 +217,9 @@ afterAll(async () => {
   await pg?.stop();
 }, 180000);
 
-it("renders the tab against the real API and saves desktop screenshots", async () => {
+it("renders the flow tab, the return form and the return document against the real API", async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
-  page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
   await page.goto(`${origin}/admin/inventory`);
   await page.locator('input[type="email"]').fill("owner@example.test");
   await page.locator('input[type="password"]').fill(password);
@@ -223,7 +229,6 @@ it("renders the tab against the real API and saves desktop screenshots", async (
   await page.getByRole("button", { name: "حركة الأصناف بالمورد" }).click({ timeout: 20000 });
   await ui(page.getByText("مورد القاهرة للملابس")).toBeVisible({ timeout: 25000 });
   await page.waitForTimeout(800);
-  console.log("BODY", (await page.locator("body").innerText()).replace(/\n/g, " | ").slice(0, 1600));
   await page.screenshot({ path: "test-results/supplier-flow-real/desktop.png", fullPage: true });
   await page.getByRole("button", { name: /مورد الإسكندرية للأقمشة/ }).click();
   await page.waitForTimeout(400);
@@ -231,7 +236,8 @@ it("renders the tab against the real API and saves desktop screenshots", async (
 
   // Returns tab, the document, and the return form.
   await page.goto(`${origin}/admin/purchases`);
-  await page.getByRole("button", { name: "مرتجعات المشتريات" }).click();
+  await page.waitForTimeout(2500);
+  await page.getByRole("button", { name: "مرتجعات المشتريات" }).click({ timeout: 10000 });
   await ui(page.getByText("مرتجع #1")).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: "test-results/supplier-flow-real/returns-tab.png", fullPage: true });
@@ -239,7 +245,8 @@ it("renders the tab against the real API and saves desktop screenshots", async (
   await ui(page.getByText("رقم المستند")).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/supplier-flow-real/return-document.png", fullPage: false });
-  await page.getByRole("button", { name: "إغلاق" }).click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
   await page.getByRole("button", { name: "أوامر الشراء" }).click();
   await page.getByRole("button", { name: "معاينة الفاتورة" }).first().click();
   await page.getByRole("button", { name: "مرتجع للمورد" }).click();
