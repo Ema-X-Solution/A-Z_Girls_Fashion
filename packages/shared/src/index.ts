@@ -1,4 +1,4 @@
-export { variantOption } from "./variant-options.js";
+export { variantOption, variantKey } from "./variant-options.js";
 import { z } from "zod";
 export {
   asciiPhone,

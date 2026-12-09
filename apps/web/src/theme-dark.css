@@ -831,3 +831,11 @@
 [data-theme="dark"] .closing-check.negative {
   color: #ff5a4d;
 }
+
+[data-theme="dark"] .product-edit .variant-add {
+  background: var(--az-surface-2);
+  border-color: var(--az-border);
+}
+[data-theme="dark"] .product-edit .variant-add-note {
+  color: var(--az-text-muted, #9a9a9a);
+}

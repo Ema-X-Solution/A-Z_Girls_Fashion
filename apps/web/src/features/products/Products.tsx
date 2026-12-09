@@ -26,6 +26,8 @@ import { patch, post } from "../../api";
 import { formatDigits, ar, formatMoney as fm } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { BarcodeLabels } from "../barcodes/BarcodeLabels";
+import { AddVariantRow } from "./AddVariantRow";
+import { SIZE_KEY, COLOR_KEY } from "./variantDraft";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { useAction, readableError } from "../../app/notifications";
 import { useData, useAllowed } from "../../hooks/useData";
@@ -736,6 +738,17 @@ export function Products() {
                   },
                 ]}
               />
+              {create && (
+                <AddVariantRow
+                  productId={selected.id}
+                  variants={selected.variants}
+                  onAdded={(product) =>
+                    setSelected((current) =>
+                      current?.id === product.id ? product : current,
+                    )
+                  }
+                />
+              )}
             </section>
             <section className="pe-section">
               <h3 className="pe-title">المخزون حسب المخزن</h3>
@@ -935,8 +948,8 @@ export function ProductForm({
           ...(imageDataUrl ? { imageDataUrl } : {}),
           variants: variants.map((v) => ({
             options: {
-              ...(v.size ? { المقاس: v.size } : {}),
-              ...(v.color ? { اللون: v.color } : {}),
+              ...(v.size ? { [SIZE_KEY]: v.size } : {}),
+              ...(v.color ? { [COLOR_KEY]: v.color } : {}),
             },
             ...(v.minStock !== "" ? { minStock: Number(v.minStock) } : {}),
           })),
