@@ -4,79 +4,19 @@ import { usePagination } from "../../hooks/usePagination";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Search, Printer, ArrowRightLeft, RotateCcw, Eye } from "lucide-react";
-import { ReceiptView } from "../receipts/ReceiptView";
 import { ExchangeDialog } from "../pos/ExchangeDialog";
-import { api, post } from "../../api";
 import { ar, formatDate, formatMoney as fm, statuses } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
-import { useAction } from "../../app/notifications";
 import { useData, useAllowed } from "../../hooks/useData";
-import { ErrorState, Modal, Field, Header, Badge, Table } from "../../components/application/Primitives";
+import { ErrorState, Header, Badge, Table } from "../../components/application/Primitives";
+import { SaleModal, type SaleModalMode } from "./SaleModal";
 import { type Row } from "../../app/types";
 
 const label = (r: Row) => r.receiptNumber ?? `#${r.number}`;
 
-function NetSummary({
-  sale,
-  open,
-}: {
-  sale: Row;
-  open?: (ref: Row) => void;
-}) {
-  const returned = Number(sale.returnedTotal ?? 0),
-    to: Row[] = sale.exchangedTo ?? [],
-    from: Row | null = sale.exchangedFrom ?? null;
-  if (!returned && !to.length && !from) return null;
-  const link = (ref: Row) =>
-    open ? (
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => open(ref)}
-      >
-        {label(ref)}
-      </button>
-    ) : (
-      <strong>{label(ref)}</strong>
-    );
-  return (
-    <div className="sale-net-summary" data-testid="sale-net-summary">
-      {returned > 0 && (
-        <div>
-          <span>إجمالي الفاتورة: {fm(sale.total)}</span>
-          {" • "}
-          <span>المرتجع: −{fm(sale.returnedTotal)}</span>
-          {" • "}
-          <strong>الصافي بعد المرتجع: {fm(sale.netTotal)}</strong>
-        </div>
-      )}
-      {to.length > 0 && (
-        <div>
-          تم استبدال أصناف منها بفاتورة:{" "}
-          {to.map((ref, i) => (
-            <span key={ref.id}>
-              {i > 0 && "، "}
-              {link(ref)}
-            </span>
-          ))}
-        </div>
-      )}
-      {from && (
-        <div>
-          فاتورة استبدال، مدفوعة برصيد المرتجع من الفاتورة: {link(from)}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function Sales() {
-  const [exchangeSale, setExchangeSale] = useState<Row | null>(null),
-    [returnedReceipt, setReturnedReceipt] = useState<{
-      sale: Row;
-      returned: Row;
-    } | null>(null);
+  const [exchangeSale, setExchangeSale] = useState<Row | null>(null);
   const [number, setNumber] = useState(""),
     { debounced: debouncedNumber, searchPending } = useDebouncedSearch(number),
     paging = usePagination(number.trim()),
@@ -85,12 +25,12 @@ export function Sales() {
       true,
       searchPending,
     ),
-    [selected, setSelected] = useState<Row | null>(null),
-    [returning, setReturning] = useState(false),
-    [printOnOpen, setPrintOnOpen] = useState(false),
-    action = useAction(),
-    shift = useData("/shifts/current"),
-    refund = useAllowed("sales.refund");
+    [opened, setOpened] = useState<{
+      sale: Row;
+      mode: SaleModalMode;
+    } | null>(null),
+    refund = useAllowed("sales.refund"),
+    open = (sale: Row, mode: SaleModalMode = "view") => setOpened({ sale, mode });
   return (
     <>
       <Header title={ar.sales} subtitle="سجل الفواتير والمرتجعات">
@@ -104,7 +44,7 @@ export function Sales() {
           <div className="search">
             <Search size={18} />
             <input
-              placeholder="ابحث برقم الفاتورة أو باركود المنتج..."
+              placeholder="ابحث برقم الفاتورة، باركود المنتج، أو رقم تليفون العميل..."
               value={number}
               onChange={(e) => {
                 setNumber(e.target.value.trim());
@@ -120,16 +60,26 @@ export function Sales() {
           <>
             <Table
               rows={query.data?.data ?? []}
-              onRowClick={(r) => {
-                setSelected(r);
-                setReturning(false);
-                setPrintOnOpen(false);
-              }}
+              onRowClick={(r) => open(r)}
               columns={[
                 {
                   label: "رقم الفاتورة",
                   render: (r) => (
-                    <strong>{r.receiptNumber ?? `#${r.number}`}</strong>
+                    <>
+                      <strong>{r.receiptNumber ?? `#${r.number}`}</strong>
+                      {r.customer && (
+                        <div
+                          className="muted-text"
+                          style={{ fontSize: "0.78rem", lineHeight: 1.4 }}
+                          data-testid="sale-row-customer"
+                        >
+                          {r.customer.name || "بدون اسم"}
+                          {r.customer.phone && (
+                            <span dir="ltr"> • {r.customer.phone}</span>
+                          )}
+                        </div>
+                      )}
+                    </>
                   ),
                 },
                 { label: ar.date, render: (r) => formatDate(r.createdAt) },
@@ -198,11 +148,7 @@ export function Sales() {
                         variant="outline"
                         title="عرض الفاتورة"
                         aria-label="عرض الفاتورة"
-                        onClick={() => {
-                          setSelected(r);
-                          setReturning(false);
-                          setPrintOnOpen(false);
-                        }}
+                        onClick={() => open(r)}
                       >
                         <Eye size={17} />
                       </Button>
@@ -210,11 +156,7 @@ export function Sales() {
                         variant="outline"
                         title="طباعة الفاتورة"
                         aria-label="طباعة الفاتورة"
-                        onClick={() => {
-                          setSelected(r);
-                          setReturning(false);
-                          setPrintOnOpen(true);
-                        }}
+                        onClick={() => open(r, "print")}
                       >
                         <Printer size={17} />
                       </Button>
@@ -224,10 +166,7 @@ export function Sales() {
                             variant="outline"
                             title="استبدال منتجات"
                             aria-label="استبدال منتجات"
-                            onClick={() => {
-                              setExchangeSale(r);
-                              setSelected(null);
-                            }}
+                            onClick={() => setExchangeSale(r)}
                           >
                             <ArrowRightLeft size={17} />
                           </Button>
@@ -235,11 +174,7 @@ export function Sales() {
                             variant="outline"
                             title="إرجاع منتجات"
                             aria-label="إرجاع منتجات"
-                            onClick={() => {
-                              setSelected(r);
-                              setReturning(true);
-                              setPrintOnOpen(false);
-                            }}
+                            onClick={() => open(r, "return")}
                           >
                             <RotateCcw size={17} />
                           </Button>
@@ -254,170 +189,20 @@ export function Sales() {
           </>
         )}
       </section>
-      <Modal
-        title={returning ? "مرتجع مبيعات" : `فاتورة #${selected?.number ?? ""}`}
-        open={!!selected}
-        onClose={() => setSelected(null)}
-      >
-        {selected?.receiptSnapshot?.promotion?.returnRule === "FULL_BUNDLE" && (
-          <p className="notice">
-            هذه الفاتورة تشمل عرض هدية. أرجع أو استبدل جميع الأصناف المشمولة
-            بالعرض معًا بالقيمة المدفوعة.
-          </p>
-        )}
-        {selected &&
-          (returning ? (
-            <>
-              <p className="notice">
-                {!shift.data?.data &&
-                  "يجب فتح وردية لمعالجة الاسترداد. "}
-                يُعاد المخزون فقط للمنتجات الصالحة للبيع.
-              </p>
-              <form
-                className="entry-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  void action.run(
-                    async () => {
-                      const result = await post(
-                        `/sales/${selected.id}/returns`,
-                        {
-                          shiftId: shift.data?.data?.id,
-                          reason: f.get("reason"),
-                          reasonType: f.get("reasonType"),
-                          method: f.get("method"),
-                          items: selected.items
-                            .map((i: Row) => ({
-                              saleItemId: i.id,
-                              quantity: Number(f.get(i.id)),
-                              sellable: f.get(`s${i.id}`) === "on",
-                            }))
-                            .filter((i: Row) => i.quantity > 0),
-                        },
-                        crypto.randomUUID(),
-                      );
-                      setSelected(null);
-                      setReturnedReceipt({
-                        sale: selected,
-                        returned: result.data,
-                      });
-                    },
-                    () => setSelected(null),
-                  );
-                }}
-              >
-                {selected.items
-                  .filter((i: Row) => i.quantity > i.returned)
-                  .map((i: Row) => (
-                    <div className="return-line" key={i.id}>
-                      <Field
-                        label={`${i.name} • متاح ${i.quantity - i.returned}`}
-                      >
-                        <input
-                          name={i.id}
-                          type="number"
-                          min="0"
-                          max={i.quantity - i.returned}
-                          step="1"
-                          defaultValue="0"
-                        />
-                      </Field>
-                      <label className="checkbox">
-                        <input
-                          name={`s${i.id}`}
-                          type="checkbox"
-                          defaultChecked
-                        />
-                        صالح للبيع
-                      </label>
-                    </div>
-                  ))}
-                <Field label={ar.reason}>
-                  <textarea required name="reason" minLength={3} />
-                </Field>
-                <Field label="نوع سبب الإرجاع">
-                  <select name="reasonType">
-                    <option value="CHANGE_MIND">
-                      تغيير مقاس / لون / رغبة العميل
-                    </option>
-                    <option value="MANUFACTURING_DEFECT">عيب صناعة</option>
-                  </select>
-                </Field>
-                <Field label="طريقة الاسترداد">
-                  <select name="method">
-                    <option value="CASH">نقدي</option>
-                    <option value="CARD">بطاقة</option>
-                    <option value="WALLET">محفظة</option>
-                    <option value="BANK">تحويل</option>
-                  </select>
-                </Field>
-                <Button disabled={action.busy || !shift.data?.data}>
-                  اعتماد المرتجع
-                </Button>
-              </form>
-            </>
-          ) : (
-            <>
-              <NetSummary
-                sale={selected}
-                open={async (ref) => {
-                  const res = await api(`/sales/${ref.id}`);
-                  setSelected(res.data);
-                }}
-              />
-              <ReceiptView
-                sale={selected}
-                autoPrint={printOnOpen}
-                actions={
-                  <>
-                    {refund && selected.status !== "FULLY_RETURNED" && (
-                      <Button
-                        className="no-print"
-                        variant="outline"
-                        onClick={() => {
-                          setExchangeSale(selected);
-                          setSelected(null);
-                        }}
-                      >
-                        <ArrowRightLeft size={18} />
-                        استبدال منتجات
-                      </Button>
-                    )}
-                    {refund && selected.status !== "FULLY_RETURNED" && (
-                      <Button
-                        className="no-print"
-                        variant="outline"
-                        onClick={() => setReturning(true)}
-                      >
-                        <RotateCcw size={18} />
-                        إرجاع منتجات
-                      </Button>
-                    )}
-                  </>
-                }
-              />
-            </>
-          ))}
-      </Modal>
+      {opened && (
+        <SaleModal
+          key={`${opened.sale.id}-${opened.mode}`}
+          sale={opened.sale}
+          mode={opened.mode}
+          onClose={() => setOpened(null)}
+        />
+      )}
       {exchangeSale && (
         <ExchangeDialog
           sale={exchangeSale}
           close={() => setExchangeSale(null)}
         />
       )}
-      <Modal
-        title="إيصال المرتجع"
-        open={!!returnedReceipt}
-        onClose={() => setReturnedReceipt(null)}
-      >
-        {returnedReceipt && (
-          <ReceiptView
-            sale={returnedReceipt.sale}
-            returned={returnedReceipt.returned}
-          />
-        )}
-      </Modal>
     </>
   );
-        }
+}

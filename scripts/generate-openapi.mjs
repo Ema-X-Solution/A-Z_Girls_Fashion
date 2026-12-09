@@ -581,7 +581,9 @@ for (const [file, prefix] of [
       parameters.push({
         in: "query",
         name: "number",
-        schema: { type: "string", pattern: "^\\d{1,18}$" },
+        description:
+          "Invoice number, receipt number, product barcode/SKU, or the customer's phone (national, +20, or its last digits)",
+        schema: { type: "string", maxLength: 64 },
       });
     if (raw.startsWith("/api/reports/"))
       for (const name of ["from", "to"])

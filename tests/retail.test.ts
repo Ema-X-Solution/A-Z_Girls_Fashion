@@ -1003,7 +1003,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         page.getByRole("heading", { name: /أهلاً/ }),
       ).toBeVisible();
       await openSidebarPage(page, "فواتير المبيعات");
-      await page.getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...").fill(invoice);
+      await page.getByPlaceholder(/ابحث برقم الفاتورة/).fill(invoice);
       await page
         .getByRole("group", { name: `إجراءات فاتورة ${invoice}`, exact: true })
         .getByRole("button", { name: "عرض الفاتورة", exact: true })
@@ -1947,7 +1947,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
       const page = await context.newPage();
       await page.goto(url + "/admin/sales");
       await page
-        .getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...")
+        .getByPlaceholder(/ابحث برقم الفاتورة/)
         .fill(String(original.number));
       // The exchange's replacement row also mentions the original number, so match
       // the receipt-number cell itself instead of any cell in the row.
@@ -3456,7 +3456,7 @@ describe.sequential("real PostgreSQL retail workflows", () => {
         .click();
       await openSidebarPage(page, "فواتير المبيعات");
       await page
-        .getByPlaceholder("ابحث برقم الفاتورة أو باركود المنتج...")
+        .getByPlaceholder(/ابحث برقم الفاتورة/)
         .fill(mixed.receiptNumber!);
       await page
         .getByRole("group", { name: `إجراءات فاتورة ${mixed.receiptNumber}`, exact: true })
