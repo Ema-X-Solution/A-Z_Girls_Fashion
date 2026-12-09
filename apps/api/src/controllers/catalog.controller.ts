@@ -3,7 +3,7 @@ import type { RequestHandler } from "express";
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { id, money } from "@az/shared";
+import { id, money, variantKey } from "@az/shared";
 import { db, assert, AppError, audit, json, transaction, type Tx } from "../lib/db.js";
 import { actor } from "../middleware/auth.js";
 import { internalBarcode } from "../routes/barcodes.js";
@@ -490,8 +490,24 @@ export const handlePostProductsByIdRestore: RequestHandler = route(async (req, r
   });
 
 export const handlePostProductsByIdVariants: RequestHandler = route(async (req, res) => {
-    const input = variantSchema.parse(req.body);
+    const input = variantSchema.parse(req.body),
+      productId = uuid(req.params.id);
     const v = await transaction(async (tx) => {
+      const product = await tx.product.findUnique({
+        where: { id: productId },
+        select: { id: true },
+      });
+      assert(product, "NOT_FOUND", "المنتج غير موجود.", 404);
+      const siblings = await tx.productVariant.findMany({
+        where: { productId },
+        select: { options: true },
+      });
+      const key = variantKey(input.options);
+      assert(
+        !siblings.some((sibling) => variantKey(sibling.options) === key),
+        "VARIANT_EXISTS",
+        "نفس المقاس واللون موجودين بالفعل لهذا المنتج. عدّل المتغير الموجود بدل إضافة واحد جديد.",
+      );
       const v = await tx.productVariant.create({
         data: {
           ...input,
