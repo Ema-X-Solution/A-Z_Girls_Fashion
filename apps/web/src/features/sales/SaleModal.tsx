@@ -14,28 +14,24 @@ export type SaleModalMode = "view" | "return" | "print";
 
 const label = (r: Row) => r.receiptNumber ?? `#${r.number}`;
 
-function NetSummary({ sale }: { sale: Row }) {
-  const [linked, setLinked] = useState<Row | null>(null),
-    returned = Number(sale.returnedTotal ?? 0),
+function NetSummary({
+  sale,
+  onOpen,
+}: {
+  sale: Row;
+  onOpen: (ref: Row) => void;
+}) {
+  const returned = Number(sale.returnedTotal ?? 0),
     to: Row[] = sale.exchangedTo ?? [],
     from: Row | null = sale.exchangedFrom ?? null;
   if (!returned && !to.length && !from) return null;
-  const open = async (ref: Row) => {
-    const res = await api(`/sales/${ref.id}`);
-    setLinked(res.data);
-  };
   const link = (ref: Row) => (
-    <button
-      type="button"
-      className="link-button"
-      onClick={() => void open(ref)}
-    >
+    <button type="button" className="link-button" onClick={() => onOpen(ref)}>
       {label(ref)}
     </button>
   );
   return (
-    <>
-      <div className="sale-net-summary" data-testid="sale-net-summary">
+    <div className="sale-net-summary" data-testid="sale-net-summary">
         {returned > 0 && (
           <div>
             <span>إجمالي الفاتورة: {fm(sale.total)}</span>
@@ -61,15 +57,7 @@ function NetSummary({ sale }: { sale: Row }) {
             فاتورة استبدال، مدفوعة برصيد المرتجع من الفاتورة: {link(from)}
           </div>
         )}
-      </div>
-      {linked && (
-        <SaleModal
-          key={linked.id}
-          sale={linked}
-          onClose={() => setLinked(null)}
-        />
-      )}
-    </>
+    </div>
   );
 }
 
@@ -84,7 +72,8 @@ export function SaleModal({
   mode?: SaleModalMode;
   onClose: () => void;
 }) {
-  const [returning, setReturning] = useState(mode === "return"),
+  const [current, setCurrent] = useState(sale),
+    [returning, setReturning] = useState(mode === "return"),
     [printOnOpen] = useState(mode === "print"),
     [exchangeSale, setExchangeSale] = useState<Row | null>(null),
     [returnedReceipt, setReturnedReceipt] = useState<{
@@ -94,6 +83,11 @@ export function SaleModal({
     action = useAction(),
     shift = useData("/shifts/current"),
     refund = useAllowed("sales.refund");
+  const openLinked = async (ref: Row) => {
+    const res = await api(`/sales/${ref.id}`);
+    setCurrent(res.data);
+    setReturning(false);
+  };
   if (exchangeSale)
     return (
       <ExchangeDialog
@@ -115,11 +109,11 @@ export function SaleModal({
     );
   return (
     <Modal
-      title={returning ? "مرتجع مبيعات" : `فاتورة #${sale.number ?? ""}`}
+      title={returning ? "مرتجع مبيعات" : `فاتورة #${current.number ?? ""}`}
       open
       onClose={onClose}
     >
-      {sale.receiptSnapshot?.promotion?.returnRule === "FULL_BUNDLE" && (
+      {current.receiptSnapshot?.promotion?.returnRule === "FULL_BUNDLE" && (
         <p className="notice">
           هذه الفاتورة تشمل عرض هدية. أرجع أو استبدل جميع الأصناف المشمولة
           بالعرض معًا بالقيمة المدفوعة.
@@ -139,13 +133,13 @@ export function SaleModal({
               void action.run(
                 async () => {
                   const result = await post(
-                    `/sales/${sale.id}/returns`,
+                    `/sales/${current.id}/returns`,
                     {
                       shiftId: shift.data?.data?.id,
                       reason: f.get("reason"),
                       reasonType: f.get("reasonType"),
                       method: f.get("method"),
-                      items: sale.items
+                      items: current.items
                         .map((i: Row) => ({
                           saleItemId: i.id,
                           quantity: Number(f.get(i.id)),
@@ -155,12 +149,12 @@ export function SaleModal({
                     },
                     crypto.randomUUID(),
                   );
-                  setReturnedReceipt({ sale, returned: result.data });
+                  setReturnedReceipt({ sale: current, returned: result.data });
                 },
               );
             }}
           >
-            {sale.items
+            {current.items
               .filter((i: Row) => i.quantity > i.returned)
               .map((i: Row) => (
                 <div className="return-line" key={i.id}>
@@ -206,23 +200,23 @@ export function SaleModal({
         </>
       ) : (
         <>
-          <NetSummary sale={sale} />
+          <NetSummary sale={current} onOpen={(ref) => void openLinked(ref)} />
           <ReceiptView
             sale={sale}
             autoPrint={printOnOpen}
             actions={
               <>
-                {refund && sale.status !== "FULLY_RETURNED" && (
+                {refund && current.status !== "FULLY_RETURNED" && (
                   <Button
                     className="no-print"
                     variant="outline"
-                    onClick={() => setExchangeSale(sale)}
+                    onClick={() => setExchangeSale(current)}
                   >
                     <ArrowRightLeft size={18} />
                     استبدال منتجات
                   </Button>
                 )}
-                {refund && sale.status !== "FULLY_RETURNED" && (
+                {refund && current.status !== "FULLY_RETURNED" && (
                   <Button
                     className="no-print"
                     variant="outline"
