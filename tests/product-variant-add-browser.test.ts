@@ -4,8 +4,9 @@ import { preview, type PreviewServer } from "vite";
 import { resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
 
-// The "+ لون/مقاس" row in the product screen: required price, duplicate guard
-// and the request it sends for a new size/color of an existing product.
+// The "+ لون/مقاس" row in the product screen: optional price (saved as 0),
+// duplicate guard and the request it sends for a new size/color of an existing
+// product.
 let browser: Browser, web: PreviewServer, url: string;
 
 beforeAll(async () => {
@@ -26,7 +27,7 @@ afterAll(async () => {
   await new Promise<void>((done) => web?.httpServer.close(() => done()));
 });
 
-it("adds one size/color from the product screen and refuses a duplicate or a missing price", async () => {
+it("adds one size/color from the product screen at 0 price and refuses a duplicate", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
   const variants = [
     { id: "v1", sku: "VAR-1", barcode: "200000000001", price: "300.00", minStock: 2, options: { المقاس: "M", اللون: "أحمر" }, balances: [{ quantity: 4, location: { name: "المخزن الرئيسي" } }] },
@@ -104,7 +105,7 @@ it("adds one size/color from the product screen and refuses a duplicate or a mis
     await ui(addButton).toBeVisible();
     await modal.screenshot({ path: "test-results/product-variant-add/1-product-modal.png" });
 
-    // The price is required: an empty price keeps the request from going out.
+    // Open the row and fill the four fields; the price stays empty on purpose.
     await addButton.click();
     const row = modal.locator(".variant-add");
     await ui(row).toBeVisible();
@@ -115,36 +116,34 @@ it("adds one size/color from the product screen and refuses a duplicate or a mis
     await size.fill("XL");
     await color.fill("أزرق");
     await minStock.fill("3");
-    await row.getByRole("button", { name: "إضافة", exact: true }).click();
-    await ui(row.getByRole("alert")).toHaveText("سعر البيع إجباري.");
-    expect(posts).toHaveLength(0);
-
-    // A size/color the product already has is refused before any request.
-    await size.fill("m");
-    await color.fill("احمر");
-    await price.fill("350");
-    await row.getByRole("button", { name: "إضافة", exact: true }).click();
-    await ui(row.getByRole("alert")).toHaveText(
-      "المقاس واللون دول موجودين بالفعل لهذا المنتج.",
-    );
-    expect(posts).toHaveLength(0);
-
-    // A new pair saves with the price, the minimum and no code/barcode of its own.
-    await size.fill("XL");
-    await color.fill("أزرق");
-    await price.fill("350");
+    // The price is optional: a new size/color is added at 0 and priced later
+    // from the purchase invoice.
+    await ui(price).toHaveValue("");
     await row.screenshot({ path: "test-results/product-variant-add/2-variant-add-row.png" });
     await row.getByRole("button", { name: "إضافة", exact: true }).click();
     await ui(page.locator(".variant-add")).toHaveCount(0);
-    await ui(modal.getByRole("cell", { name: "XL / أزرق" })).toBeVisible();
-    await ui(modal.getByRole("cell", { name: "350.00 EGP" })).toBeVisible();
+    await ui(modal.getByRole("cell", { name: "XL / أزرق", exact: true })).toBeVisible();
+    await ui(modal.getByRole("cell", { name: "0.00 EGP", exact: true })).toBeVisible();
     expect(posts).toEqual([
       {
         path: "/api/products/p1/variants",
-        body: { options: { المقاس: "XL", اللون: "أزرق" }, price: "350.00", minStock: 3 },
+        body: { options: { المقاس: "XL", اللون: "أزرق" }, price: "0.00", minStock: 3 },
       },
     ]);
     await modal.screenshot({ path: "test-results/product-variant-add/3-variant-added.png" });
+
+    // A size/color the product already has is still refused before any request.
+    await addButton.click();
+    const again = modal.locator(".variant-add");
+    await again.getByLabel("المقاس", { exact: true }).fill("m");
+    await again.getByLabel("اللون", { exact: true }).fill("احمر");
+    await again.getByLabel("السعر", { exact: true }).fill("350");
+    await again.getByRole("button", { name: "إضافة", exact: true }).click();
+    await ui(again.getByRole("alert")).toHaveText(
+      "المقاس واللون دول موجودين بالفعل لهذا المنتج.",
+    );
+    expect(posts).toHaveLength(1);
+    await again.screenshot({ path: "test-results/product-variant-add/4-duplicate-refused.png" });
   } finally {
     await page.close();
   }

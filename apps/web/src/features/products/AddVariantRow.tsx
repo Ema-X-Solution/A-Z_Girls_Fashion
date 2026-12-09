@@ -95,7 +95,7 @@ export function AddVariantRow({
             placeholder="2"
           />
         </Field>
-        <Field label={ar.price} hint="إجباري. بيظهر في المتجر والكتالوج.">
+        <Field label={ar.price} hint="اختياري. لو سيبه فاضي بيتسجل 0، وبيتحدد من فاتورة المشتريات.">
           <input
             type="number"
             min="0"
@@ -108,7 +108,7 @@ export function AddVariantRow({
       </div>
       <p className="variant-add-note">
         الكود والباركود بيتولّدوا تلقائيًا، والمخزون يبدأ صفر لحد استلام فاتورة
-        شراء.
+        شراء، والسعر بيتحدد من فاتورة المشتريات.
       </p>
       {(error || action.error) && (
         <p className="form-error" role="alert">
