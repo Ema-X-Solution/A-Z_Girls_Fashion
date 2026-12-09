@@ -188,6 +188,27 @@ describe("invoice search by customer phone in the browser", () => {
     await ui(rows).toHaveCount(0);
     await page.close();
   }, 120000);
+  it("returns an item from the invoice opened in the modal", async () => {
+    const page = await context.newPage();
+    await page.goto(`${webOrigin}/admin/sales`);
+    await page
+      .getByPlaceholder(/ابحث برقم الفاتورة/)
+      .fill(saraInvoice.receiptNumber);
+    await page.locator("tbody tr").first().click();
+    const invoice = page.getByRole("dialog").first();
+    await ui(invoice).toBeVisible();
+    await invoice.getByRole("button", { name: "إرجاع منتجات" }).click();
+    const form = page.getByRole("dialog").filter({ hasText: "مرتجع مبيعات" });
+    await ui(form).toBeVisible();
+    await form.locator("input[type=number]").first().fill("1");
+    await form.locator("textarea[name=reason]").fill("المقاس صغير");
+    await form.getByRole("button", { name: "اعتماد المرتجع" }).click();
+    await ui(
+      page.getByRole("dialog").filter({ hasText: "إيصال المرتجع" }),
+    ).toBeVisible();
+    await page.screenshot({ path: `${shots}/3-return-from-invoice.png` });
+    await page.close();
+  }, 120000);
   it("opens the invoice itself from the customer page so a return starts there", async () => {
     const page = await context.newPage();
     await page.goto(`${webOrigin}/admin/customers`);
@@ -206,7 +227,7 @@ describe("invoice search by customer phone in the browser", () => {
       page.getByRole("dialog").filter({ hasText: saraInvoice.receiptNumber }),
     ).toBeVisible();
     await ui(
-      page.getByRole("button", { name: "إرجاع منتجات" }).first(),
+      page.getByRole("dialog").filter({ hasText: "A&Z Girls Fashion" }),
     ).toBeVisible();
     await page.screenshot({ path: `${shots}/2-customer-invoice-open.png` });
     await page.close();
