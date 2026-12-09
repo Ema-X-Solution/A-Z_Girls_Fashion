@@ -122,7 +122,7 @@ export const handleGetCustomersByIdHistory: RequestHandler = route(async (req, r
                 refundAmount: true,
                 creditAmount: true,
                 reason: true,
-                sale: { select: { receiptNumber: true, number: true } },
+                sale: { select: { id: true, receiptNumber: true, number: true } },
                 items: {
                   select: {
                     quantity: true,

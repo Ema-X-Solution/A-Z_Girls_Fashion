@@ -4,7 +4,11 @@ import { listResult } from "../utils/pagination.js";
 import type { RequestHandler } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { checkoutSchema } from "@az/shared";
+import {
+  checkoutSchema,
+  customerPhoneKey,
+  customerPhoneSearch,
+} from "@az/shared";
 import { db, assert, json } from "../lib/db.js";
 import { actor } from "../middleware/auth.js";
 import {
@@ -17,6 +21,33 @@ import { route, uuid, page, hasCosts } from "../utils/http.js";
 import { D } from "../utils/money.js";
 
 type SaleRef = { id: string; number: string; receiptNumber: string | null };
+
+// A customer comes back without the receipt, so the cashier finds the invoice
+// from the phone. Phones are stored normalized on the customer, so national
+// (01069017890), international (+20 10 69017890) and tail (69017890) queries
+// are matched through the same key the customer search uses. Short digit runs
+// stay invoice-number searches.
+const PHONE_QUERY_MIN_DIGITS = 6;
+
+async function customerIdsForPhone(value: string) {
+  const digits = customerPhoneSearch(value);
+  if (!digits) return [];
+  const patterns = [
+    ...new Set([digits, customerPhoneKey(digits), digits.replace(/^0+/, "")]),
+  ].filter((pattern) => pattern.length >= PHONE_QUERY_MIN_DIGITS);
+  if (!patterns.length) return [];
+  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT id FROM "Customer"
+    WHERE ${Prisma.join(
+      patterns.map(
+        (pattern) =>
+          Prisma.sql`customer_phone_key(phone) LIKE ${`%${pattern}%`}`,
+      ),
+      " OR ",
+    )}
+    LIMIT 200`);
+  return rows.map((row) => row.id);
+}
 
 // Display-only figures for an invoice: what was returned from it, what is left
 // after returns, and the exchange invoice(s) it is linked to. Sale.total itself
@@ -132,6 +163,9 @@ export const handleGetSales: RequestHandler = route(async (req, res) => {
         // Values outside JavaScript's safe BigInt parsing range are still searched by text.
       }
     }
+    const phoneCustomers = await customerIdsForPhone(value);
+    if (phoneCustomers.length)
+      orConditions.push({ customerId: { in: phoneCustomers } });
     where.AND = [
       ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
       { OR: orConditions },
@@ -144,6 +178,7 @@ export const handleGetSales: RequestHandler = route(async (req, res) => {
         items: true,
         payments: true,
         user: { select: { name: true } },
+        customer: { select: { name: true, phone: true } },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       ...page(req.query),
