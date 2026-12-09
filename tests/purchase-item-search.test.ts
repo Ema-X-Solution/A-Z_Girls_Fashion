@@ -95,6 +95,8 @@ beforeAll(async () => {
         sku: `PRODUCT-${i}`,
         categoryId: category.id,
         createdBy: user.id,
+        // The invoice item picker is scoped to the chosen supplier (2026-12-09).
+        primarySupplierId: supplierId,
         variants: {
           create: {
             sku: `STYLE-${i}`,

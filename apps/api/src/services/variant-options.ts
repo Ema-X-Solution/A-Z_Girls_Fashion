@@ -17,7 +17,15 @@ export async function variantOptions(req: import("express").Request) {
     .default(0)
     .parse(req.query.offset);
   const selected = z.string().uuid().optional().parse(req.query.selected);
-  const source = Prisma.sql`concat_ws(' ', p."nameAr", p."nameEn", p.sku, v.sku, v.barcode, v.options::text)`;
+  // Optional scope: only the products whose primary supplier is this one
+  // (purchase invoices pick items for the supplier they buy from). The already
+  // chosen variant is still returned so its label keeps showing.
+  const supplierId = z
+    .string()
+    .uuid()
+    .optional()
+    .parse(req.query.supplierId || undefined);
+  const source = Prisma.sql`concat_ws(' ', p."nameAr", p."nameEn", p.sku, v.sku, v.barcode, p."supplierCode", v.options::text)`;
   const terms = q.split(/\s+/).filter(Boolean);
   const filters = terms.map(
     (term) =>
@@ -26,6 +34,7 @@ export async function variantOptions(req: import("express").Request) {
   const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT v.id FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId"
     WHERE p.status <> 'ARCHIVED'
+    ${supplierId ? Prisma.sql`AND p."primarySupplierId" = ${supplierId}::uuid` : Prisma.empty}
     ${filters.length ? Prisma.sql`AND ${Prisma.join(filters, " AND ")}` : Prisma.empty}
     ORDER BY p."createdAt" DESC, p.id, v.id LIMIT 51 OFFSET ${offset}`);
   const ids = rows.slice(0, 50).map((row) => row.id);
@@ -40,7 +49,13 @@ export async function variantOptions(req: import("express").Request) {
       price: true,
       active: true,
       balances: { select: { locationId: true, quantity: true } },
-      product: { select: { nameAr: true } },
+      product: {
+        select: {
+          nameAr: true,
+          supplierCode: true,
+          primarySupplier: { select: { code: true } },
+        },
+      },
     },
   });
   const byId = new Map(
@@ -49,6 +64,9 @@ export async function variantOptions(req: import("express").Request) {
       {
         ...variant,
         productNameAr: variant.product.nameAr,
+        // Manual supplier article number first, then the auto SUP-xxxx code.
+        supplierCode: variant.product.supplierCode,
+        supplierAutoCode: variant.product.primarySupplier?.code ?? null,
         name: variant.product.nameAr,
       },
     ]),
@@ -58,4 +76,4 @@ export async function variantOptions(req: import("express").Request) {
     hasMore: rows.length > 50,
     selected: selected ? (byId.get(selected) ?? null) : null,
   };
-                 }
+}
