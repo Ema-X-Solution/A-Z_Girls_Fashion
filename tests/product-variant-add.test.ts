@@ -143,6 +143,15 @@ describe.sequential("add a size/color to an existing product", () => {
     });
     expect(third.status).toBe(201);
     expect((await agent.get(`/api/products/${productId}`)).body.data.variants).toHaveLength(3);
+
+    // The screen sends no price for a new size/color: it is stored as 0 and set
+    // later when the purchase invoice is received.
+    const noPrice = await send("post", `/products/${productId}/variants`, {
+      options: { المقاس: "S" },
+    });
+    expect(noPrice.status).toBe(201);
+    expect(Number(noPrice.body.data.price)).toBe(0);
+    expect(noPrice.body.data.sku).toMatch(/^VAR-/);
     // The old rows keep their prices and codes.
     const unchanged = (await agent.get(`/api/products/${productId}`)).body.data.variants.find(
       (v: any) => v.id === first.id,
