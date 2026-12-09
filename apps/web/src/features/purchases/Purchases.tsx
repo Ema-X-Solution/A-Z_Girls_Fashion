@@ -29,6 +29,7 @@ import { type Row } from "../../app/types";
 import { arabicFormValidation } from "../../components/application/arabicFormValidation";
 import { PurchaseReturns } from "./PurchaseReturns";
 import { SupplierReturnDialog, type ReturnInput } from "./SupplierReturnDialog";
+import { purchaseOptionLabel } from "./purchaseOptionLabel";
 
 const fm = (v: unknown) => baseMoney(v, "latn");
 const formatDate = (v: unknown) => baseDate(v, "latn");
@@ -715,9 +716,6 @@ function PurchaseInvoice({ order }: { order: Row }) {
   );
 }
 
-const purchaseOptionLabel = (variant: Row) =>
-  `${variant.productNameAr} • ${formatDigits(Object.values(variant.options ?? {}).join(" / ")) || "بدون مقاس أو لون"}`;
-
 const DRAFT_KEY = "azs.purchaseDraft.v1";
 
 type LineValues = { v?: string; q: string; c: string; sp: string; ms?: string };
@@ -789,6 +787,7 @@ export function PurchaseForm({
       return out;
     },
   );
+  const [supplierId, setSupplierId] = useState(initialDraft?.supplierId ?? "");
   const [asking, setAsking] = useState(false);
   const [dupWarning, setDupWarning] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -836,6 +835,11 @@ export function PurchaseForm({
       },
     }));
   };
+
+  // Items are the chosen supplier's products only (Amr, 2026-12-09).
+  const itemOptionsEndpoint = supplierId
+    ? `/purchases/item-options?supplierId=${encodeURIComponent(supplierId)}`
+    : "/purchases/item-options";
 
   const addLine = () => setLineIds((prev) => [...prev, nextLineId.current++]);
 
@@ -1004,6 +1008,7 @@ export function PurchaseForm({
             name="supplierId"
             label="المورد"
             initial={initialDraft?.supplierId ?? ""}
+            onChange={setSupplierId}
           />
         </Field>
         <Field label={ar.location}>
@@ -1031,13 +1036,22 @@ export function PurchaseForm({
                 <Trash2 size={16} />
               </Button>
             )}
-            <Field label={`الصنف ${i + 1}`}>
+            <Field
+              label={`الصنف ${i + 1}`}
+              hint={supplierId ? undefined : "اختر المورد أولًا"}
+            >
               <SmartSelect
-                endpoint="/purchases/item-options"
+                endpoint={itemOptionsEndpoint}
                 label="الصنف"
                 optionLabel={purchaseOptionLabel}
                 name={`v${id}`}
                 value={lineValues[id]?.v ?? ""}
+                disabled={!supplierId}
+                placeholder={
+                  supplierId
+                    ? "ابحث بالاسم أو الكود أو الباركود أو المقاس واللون"
+                    : "اختر المورد أولًا لتظهر أصنافه"
+                }
                 onChange={(value) => handleVariantChange(id, value)}
               />
             </Field>
