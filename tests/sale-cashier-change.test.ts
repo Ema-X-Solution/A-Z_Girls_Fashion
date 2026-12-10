@@ -374,48 +374,70 @@ describe.sequential("changing the cashier on an invoice", () => {
   }, 60000);
 });
 
+async function withApp(
+  run: (stack: { url: string; page: import("@playwright/test").Page }) => Promise<void>,
+) {
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((ready) => server.once("listening", ready));
+  const web: PreviewServer = await preview({
+    root: resolve("apps/web"),
+    preview: {
+      host: "127.0.0.1",
+      port: 0,
+      proxy: { "/api": `http://127.0.0.1:${(server.address() as any).port}` },
+    },
+  });
+  const url = `http://127.0.0.1:${(web.httpServer.address() as any).port}`;
+  const priorOrigin = process.env.APP_ORIGIN;
+  process.env.APP_ORIGIN = url;
+  const browser = await chromium.launch({
+    executablePath: process.env.BROWSER_EXECUTABLE ?? "/usr/bin/google-chrome",
+    headless: true,
+  });
+  await mkdir("test-results/sale-cashier", { recursive: true });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+    });
+    const signIn = await context.request.post(url + "/api/auth/login", {
+      headers: { Origin: url },
+      data: { email: "owner@example.test", password },
+    });
+    expect(signIn.status()).toBe(200);
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await run({ url, page });
+    expect(errors).toEqual([]);
+    await context.close();
+  } finally {
+    process.env.APP_ORIGIN = priorOrigin;
+    await browser.close();
+    await new Promise<void>((done) => web.httpServer.close(() => done()));
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+}
+
+async function openInvoice(
+  page: import("@playwright/test").Page,
+  url: string,
+  receiptNumber: string,
+) {
+  await page.goto(url + "/admin/sales");
+  const row = page.getByRole("row").filter({ hasText: receiptNumber }).first();
+  await ui(row).toBeVisible();
+  await row.getByRole("button", { name: "عرض الفاتورة" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await ui(dialog).toBeVisible();
+  return dialog;
+}
+
 describe.sequential("cashier change on screen", () => {
   it("changes the cashier from the invoice and shows the new name", async () => {
     await resetQuota();
     const sale = await sell(cashierA, cashierA, ["CC-300"], "300");
-    const server = app.listen(0, "127.0.0.1");
-    await new Promise<void>((ready) => server.once("listening", ready));
-    const web: PreviewServer = await preview({
-      root: resolve("apps/web"),
-      preview: {
-        host: "127.0.0.1",
-        port: 0,
-        proxy: {
-          "/api": `http://127.0.0.1:${(server.address() as any).port}`,
-        },
-      },
-    });
-    const url = `http://127.0.0.1:${(web.httpServer.address() as any).port}`;
-    const priorOrigin = process.env.APP_ORIGIN;
-    process.env.APP_ORIGIN = url;
-    const browser = await chromium.launch({
-      executablePath: process.env.BROWSER_EXECUTABLE ?? "/usr/bin/google-chrome",
-      headless: true,
-    });
-    await mkdir("test-results/sale-cashier", { recursive: true });
-    try {
-      const context = await browser.newContext({
-        viewport: { width: 1440, height: 1000 },
-      });
-      const loginResponse = await context.request.post(url + "/api/auth/login", {
-        headers: { Origin: url },
-        data: { email: "owner@example.test", password },
-      });
-      expect(loginResponse.status()).toBe(200);
-      const page = await context.newPage();
-      const errors: string[] = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(url + "/admin/sales");
-      const row = page.getByRole("row").filter({ hasText: "Cashier A" }).first();
-      await ui(row).toBeVisible();
-      await row.getByRole("button", { name: "عرض الفاتورة" }).first().click();
-      const dialog = page.getByRole("dialog");
-      await ui(dialog).toBeVisible();
+    await withApp(async ({ url, page }) => {
+      const dialog = await openInvoice(page, url, sale.receiptNumber);
       await dialog
         .getByRole("button", { name: "تغيير الكاشير", exact: true })
         .click();
@@ -443,17 +465,88 @@ describe.sequential("cashier change on screen", () => {
         path: "test-results/sale-cashier/after.png",
         fullPage: true,
       });
-      expect(errors).toEqual([]);
       const stored = await db.sale.findUniqueOrThrow({
         where: { id: sale.id },
       });
       expect(stored.userId).toBe(cashierB.user.id);
-      await context.close();
-    } finally {
-      process.env.APP_ORIGIN = priorOrigin;
-      await browser.close();
-      await new Promise<void>((done) => web.httpServer.close(() => done()));
-      await new Promise<void>((done) => server.close(() => done()));
-    }
+    });
+  }, 180000);
+
+  it("shows the new permission under the sales group", async () => {
+    await resetQuota();
+    await withApp(async ({ url, page }) => {
+      await page.goto(url + "/admin/roles");
+      await page
+        .getByRole("button", { name: "دور جديد", exact: true })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await ui(dialog).toBeVisible();
+      const group = dialog.getByRole("heading", { name: "المبيعات", exact: true });
+      await group.scrollIntoViewIfNeeded();
+      await ui(
+        dialog.getByText("تعديل كاشير الفاتورة", { exact: true }),
+      ).toBeVisible();
+      await dialog.screenshot({
+        path: "test-results/sale-cashier/permission.png",
+      });
+    });
+  }, 180000);
+
+  it("moves the cashier report figures in front of the user", async () => {
+    await resetQuota();
+    const sale = await sell(cashierA, cashierA, ["CC-1000"], "1000");
+    await withApp(async ({ url, page }) => {
+      const card = (name: string) =>
+        page.locator(".cashier-report-card").filter({ hasText: name }).first();
+      const net = async (name: string) => {
+        const target = card(name);
+        if ((await target.count()) === 0) return 0;
+        const cell = target.locator("tbody tr td").nth(1);
+        return Number((await cell.innerText()).replace(/,/g, ""));
+      };
+      const showReport = async () => {
+        await resetQuota();
+        await page.goto(url + "/admin/reports");
+        await page
+          .getByLabel("نوع التقرير", { exact: true })
+          .selectOption("cashier");
+        await ui(page.locator(".cashier-report-card").first()).toBeVisible({
+          timeout: 20000,
+        });
+      };
+      await showReport();
+      const beforeA = await net("Cashier A"),
+        beforeB = await net("Cashier B");
+      expect(beforeA).toBeGreaterThanOrEqual(1000);
+      await page.screenshot({
+        path: "test-results/sale-cashier/report-before.png",
+        fullPage: true,
+      });
+
+      const dialog = await openInvoice(page, url, sale.receiptNumber);
+      await dialog
+        .getByRole("button", { name: "تغيير الكاشير", exact: true })
+        .click();
+      await page.getByLabel("الكاشير الجديد").selectOption({
+        label: "Cashier B",
+      });
+      const response = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/sales/${sale.id}/cashier`) &&
+          r.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "تأكيد التغيير" }).click();
+      expect((await response).status()).toBe(200);
+
+      await showReport();
+      const afterA = await net("Cashier A"),
+        afterB = await net("Cashier B");
+      expect(afterA).toBeCloseTo(beforeA - 1000, 2);
+      expect(afterB).toBeCloseTo(beforeB + 1000, 2);
+      await page.screenshot({
+        path: "test-results/sale-cashier/report-after.png",
+        fullPage: true,
+      });
+    });
   }, 180000);
 });
