@@ -218,6 +218,7 @@ export async function refund(
       number: sale.number,
       receiptNumber: sale.receiptNumber,
       createdAt: sale.createdAt,
+      total: sale.total,
       receiptSnapshot: sale.receiptSnapshot,
       items: sale.items,
     },

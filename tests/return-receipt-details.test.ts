@@ -156,9 +156,21 @@ beforeAll(async () => {
     sku: "CC",
     categoryId: category.id,
     variants: [
-      { sku: "CC-1000", price: "1000" },
-      { sku: "CC-500", price: "500" },
-      { sku: "CC-300", price: "300" },
+      {
+        sku: "CC-1000",
+        price: "1000",
+        options: { "المقاس": "L", "اللون": "كحلي" },
+      },
+      {
+        sku: "CC-500",
+        price: "500",
+        options: { "المقاس": "M", "اللون": "أحمر" },
+      },
+      {
+        sku: "CC-300",
+        price: "300",
+        options: { "المقاس": "S", "اللون": "أبيض" },
+      },
     ],
   });
   expect(product.status).toBe(201);
@@ -359,11 +371,66 @@ describe.sequential("return receipt on screen", () => {
       await ui(receipt.getByText("هدى محمد", { exact: false })).toBeVisible();
       await ui(receipt.getByText("عيب في الخياطة", { exact: false })).toBeVisible();
       await ui(receipt.getByText("Manufacturing defect", { exact: false })).toBeVisible();
-      await ui(receipt.getByText("Original total:", { exact: false })).toBeVisible();
+      await ui(receipt.getByText("Original total: 800.00 EGP", { exact: false })).toBeVisible();
       await ui(receipt.getByText("Original price", { exact: false })).toBeVisible();
       await ui(receipt.getByText("Refunded", { exact: true })).toBeVisible();
       await receipt.screenshot({
         path: "test-results/return-receipt/return-receipt.png",
+      });
+    });
+  }, 120000);
+});
+
+describe.sequential("exchange receipt on screen", () => {
+  it("shows the returned piece and the new piece, with prices and options", async () => {
+    await resetQuota();
+    const customer = await send(owner, "/customers", {
+      name: "سلمى فؤاد",
+      phone: "01005551234",
+    });
+    expect(customer.status).toBe(201);
+    const sale = await sellToCustomer(
+      customer.body.data.id,
+      ["CC-500", "CC-300"],
+      "800",
+    );
+
+    await withApp(async ({ url, page }) => {
+      await page.goto(url + "/admin/sales");
+      const row = page
+        .getByRole("row")
+        .filter({ hasText: sale.receiptNumber })
+        .first();
+      await ui(row).toBeVisible();
+      await row.getByRole("button", { name: "عرض الفاتورة" }).first().click();
+      const dialog = page.getByRole("dialog");
+      await ui(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "استبدال منتجات" }).click();
+
+      const exchange = page.getByRole("dialog").last();
+      await ui(exchange).toBeVisible();
+      const qty = exchange.getByLabel("كمية استبدال CC-300");
+      await qty.fill("1");
+      await exchange.getByLabel("سبب الاستبدال بالتفصيل").fill("مقاس غلط");
+      const picker = exchange.getByRole("combobox", {
+        name: "الصنف البديل 1",
+      });
+      await picker.click();
+      await picker.fill("CC-1000");
+      await exchange.getByRole("option", { name: /CC-1000/ }).first().click();
+      await exchange.getByRole("button", { name: "اعتماد الاستبدال" }).click();
+
+      const receipt = page.getByRole("dialog").last();
+      await ui(receipt.getByText("Exchange receipt", { exact: false })).toBeVisible();
+      await ui(receipt.getByText("Returned items", { exact: true })).toBeVisible();
+      await ui(receipt.getByText("New items", { exact: true })).toBeVisible();
+      await ui(receipt.getByText("أبيض / S", { exact: true })).toBeVisible();
+      await ui(receipt.getByText("كحلي / L", { exact: true })).toBeVisible();
+      await ui(receipt.getByText("Returned items value", { exact: false })).toBeVisible();
+      await ui(receipt.getByText("New items value", { exact: false })).toBeVisible();
+      await ui(receipt.getByText("Price difference collected", { exact: false })).toBeVisible();
+      await receipt.screenshot({
+        path: "test-results/return-receipt/exchange-receipt.png",
       });
     });
   }, 120000);
