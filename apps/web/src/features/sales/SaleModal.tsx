@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRightLeft, RotateCcw, UserRoundCog } from "lucide-react";
 import { ReceiptView } from "../receipts/ReceiptView";
 import { ExchangeDialog } from "../pos/ExchangeDialog";
 import { api, post } from "../../api";
-import { ar, formatMoney as fm } from "../../i18n";
+import { ar, formatDate, formatMoney as fm } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { useAction } from "../../app/notifications";
 import { useData, useAllowed } from "../../hooks/useData";
@@ -82,6 +82,7 @@ export function SaleModal({
       returned: Row;
     } | null>(null),
     action = useAction(),
+    detail = useData(`/sales/${sale.id}`, mode !== "return"),
     shift = useData("/shifts/current"),
     cashiers = useData("/sales/cashiers", changingCashier),
     canChangeCashier = useAllowed("sales.change_cashier"),
@@ -91,6 +92,12 @@ export function SaleModal({
     inExchange = Boolean(
       current.exchangedFrom || (current.exchangedTo ?? []).length,
     );
+  // The log row carries totals only; the invoice itself carries its returns,
+  // so load the full document when the modal opens.
+  const loaded = detail.data?.data;
+  useEffect(() => {
+    if (loaded) setCurrent((prev: Row) => ({ ...prev, ...loaded }));
+  }, [loaded]);
   const openLinked = async (ref: Row) => {
     const res = await api(`/sales/${ref.id}`);
     setCurrent(res.data);
@@ -220,6 +227,53 @@ export function SaleModal({
                 </span>
               )}
           </p>
+          {(current.returns ?? []).length > 0 && (
+            <section className="invoice-returns" data-testid="invoice-returns">
+              <h3>المرتجعات على هذه الفاتورة</h3>
+              {(current.returns as Row[]).map((r: Row) => (
+                <div
+                  className="invoice-return-row"
+                  key={r.id}
+                  data-testid="invoice-return-row"
+                >
+                  <div className="invoice-return-head">
+                    <strong>{`RET-${r.number ?? ""}`}</strong>
+                    <span className="muted-text">
+                      {" "}
+                      • {formatDate(r.createdAt)} • {r.user?.name ?? "—"}
+                    </span>
+                  </div>
+                  <div>
+                    {(r.items as Row[])
+                      .map((it: Row) => {
+                        const original = (current.items as Row[]).find(
+                          (i: Row) => i.id === it.saleItemId,
+                        );
+                        return `${original?.name ?? "صنف"} × ${it.quantity}`;
+                      })
+                      .join("، ")}
+                  </div>
+                  <div className="invoice-return-foot">
+                    <span>
+                      المردود: <strong>{fm(r.total)}</strong>
+                      {r.reason ? (
+                        <span className="muted-text"> • {r.reason}</span>
+                      ) : null}
+                    </span>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() =>
+                        setReturnedReceipt({ sale: current, returned: r })
+                      }
+                    >
+                      إعادة طباعة الإيصال
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
           {changingCashier && (
             <form
               className="entry-form cashier-change"

@@ -203,7 +203,10 @@ export const handleGetSalesById: RequestHandler = route(async (req, res) => {
       payments: true,
       user: { select: { name: true } },
       customer: { select: { name: true, phone: true, address: true } },
-      returns: { include: { items: true } },
+      returns: {
+        include: { items: true, user: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
     },
   });
   assert(s, "NOT_FOUND", "Sale not found", 404);

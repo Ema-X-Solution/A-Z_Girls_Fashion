@@ -158,6 +158,12 @@ export function ReceiptView({
       second: "2-digit",
       hour12: true,
     }).format(new Date(returned?.createdAt ?? exchange?.createdAt ?? sale.createdAt));
+  const returnNumber = returned
+      ? `RET-${returned.number ?? String(returned.id).slice(0, 8).toUpperCase()}`
+      : null,
+    exchangeNumber = exchange ? `EX-${exchange.number}` : null,
+    barcodeValue = returnNumber ?? exchangeNumber ?? receiptNumber,
+    originalSale = exchange?.returned?.originalSale ?? sale;
   const content = () => (
     <>
       <header className="fashion-receipt-head">
@@ -181,7 +187,7 @@ export function ReceiptView({
           role="img"
           ref={(svg) => {
             if (!svg) return;
-            JsBarcode(svg, receiptNumber, {
+            JsBarcode(svg, barcodeValue, {
               format: "CODE128",
               height: 82,
               width: 1.2,
@@ -220,26 +226,30 @@ export function ReceiptView({
             :
           </b>{" "}
           <span dir="ltr">
-            {exchange
-              ? `EX-${exchange.number}`
-              : returned
-                ? `RET-${returned.id.slice(0, 8).toUpperCase()}`
-                : receiptNumber}
+            {exchangeNumber ?? returnNumber ?? receiptNumber}
           </span>
         </p>
         {(exchange || returned) && (
-          <p>
-            <b>Original receipt:</b>{" "}
-            <span dir="ltr">
-              {exchange?.returned?.originalSale?.receiptNumber ?? receiptNumber}
-            </span>
-          </p>
+          <>
+            <p>
+              <b>Original receipt:</b>{" "}
+              <span dir="ltr">
+                {originalSale.receiptNumber ?? receiptNumber}
+              </span>
+            </p>
+            <p>
+              <b>Original date:</b> {date(originalSale.createdAt)}
+            </p>
+            <p>
+              <b>Original total:</b> {money(originalSale.total)} EGP
+            </p>
+          </>
         )}
         <p>
           <b>Date & time:</b>{" "}
           {date(returned?.createdAt ?? exchange?.createdAt ?? sale.createdAt)}
         </p>
-        {!returned && !exchange && customer && (
+        {customer && (
           <>
             <p>
               <b>Customer:</b> {customer.name || "Cash customer"}
@@ -260,6 +270,24 @@ export function ReceiptView({
           <b>Seller code:</b>{" "}
           <span dir="ltr">{snapshot.sellerCode ?? ""}</span>
         </p>
+        {(returned || exchange) && (
+          <p>
+            <b>Cashier:</b> {returned?.user?.name ?? sale.user?.name ?? ""}
+          </p>
+        )}
+        {returned?.reason && (
+          <>
+            <p>
+              <b>Return reason:</b> {returned.reason}
+            </p>
+            <p>
+              <b>Reason type:</b>{" "}
+              {returned.reasonType === "MANUFACTURING_DEFECT"
+                ? "Manufacturing defect"
+                : "Change of mind"}
+            </p>
+          </>
+        )}
         </div>
       </div>
       {exchange && (
@@ -284,20 +312,20 @@ export function ReceiptView({
       <table className="fashion-receipt-items">
         <colgroup>
           <col style={{ width: "6%" }} />
-          <col style={{ width: "15%" }} />
-          <col style={{ width: "34%" }} />
-          <col style={{ width: "16%" }} />
+          <col style={{ width: returned ? "14%" : "15%" }} />
+          <col style={{ width: returned ? "29%" : "34%" }} />
+          <col style={{ width: returned ? "21%" : "16%" }} />
           <col style={{ width: "11%" }} />
-          <col style={{ width: "18%" }} />
+          <col style={{ width: returned ? "19%" : "18%" }} />
         </colgroup>
         <thead>
           <tr>
             <th>#</th>
             <th>Code</th>
             <th>Item</th>
-            <th>Price</th>
+            <th>{returned ? "Original price" : "Price"}</th>
             <th>Qty</th>
-            <th>Amount</th>
+            <th>{returned ? "Refunded" : "Amount"}</th>
           </tr>
         </thead>
         {printed.map((i: Row, index: number) => (
@@ -353,6 +381,12 @@ export function ReceiptView({
               <span>Refunded amount</span>
               <b>{money(returned.refundAmount ?? returned.total)} EGP</b>
             </div>
+            {Number(returned.creditAmount ?? 0) > 0 && (
+              <div className="receipt-summary-row">
+                <span>Exchange credit</span>
+                <b>{money(returned.creditAmount)} EGP</b>
+              </div>
+            )}
             <div className="receipt-summary-row">
               <span>Refund method</span>
               <b>{methods[returned.method] ?? returned.method}</b>
