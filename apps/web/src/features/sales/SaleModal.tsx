@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRightLeft, RotateCcw } from "lucide-react";
+import { ArrowRightLeft, RotateCcw, UserRoundCog } from "lucide-react";
 import { ReceiptView } from "../receipts/ReceiptView";
 import { ExchangeDialog } from "../pos/ExchangeDialog";
 import { api, post } from "../../api";
@@ -76,13 +76,21 @@ export function SaleModal({
     [returning, setReturning] = useState(mode === "return"),
     [printOnOpen] = useState(mode === "print"),
     [exchangeSale, setExchangeSale] = useState<Row | null>(null),
+    [changingCashier, setChangingCashier] = useState(false),
     [returnedReceipt, setReturnedReceipt] = useState<{
       sale: Row;
       returned: Row;
     } | null>(null),
     action = useAction(),
     shift = useData("/shifts/current"),
-    refund = useAllowed("sales.refund");
+    cashiers = useData("/sales/cashiers", changingCashier),
+    canChangeCashier = useAllowed("sales.change_cashier"),
+    refund = useAllowed("sales.refund"),
+    // An exchange invoice and its replacement are one attribution unit, so the
+    // cashier is changed from neither side: the server refuses it too.
+    inExchange = Boolean(
+      current.exchangedFrom || (current.exchangedTo ?? []).length,
+    );
   const openLinked = async (ref: Row) => {
     const res = await api(`/sales/${ref.id}`);
     setCurrent(res.data);
@@ -201,6 +209,71 @@ export function SaleModal({
       ) : (
         <>
           <NetSummary sale={current} onOpen={(ref) => void openLinked(ref)} />
+          <p className="invoice-cashier" data-testid="invoice-cashier">
+            الكاشير: <strong>{current.user?.name ?? "—"}</strong>
+            {current.receiptSnapshot?.cashierName &&
+              current.receiptSnapshot.cashierName !== current.user?.name && (
+                <span className="muted-text">
+                  {" "}
+                  • الإيصال المطبوع الأصلي باسم{" "}
+                  {current.receiptSnapshot.cashierName}
+                </span>
+              )}
+          </p>
+          {changingCashier && (
+            <form
+              className="entry-form cashier-change"
+              data-testid="cashier-change-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget),
+                  picked = cashiers.data?.data?.find(
+                    (c: Row) => c.id === f.get("cashierId"),
+                  );
+                void action.run(
+                  async () => {
+                    await post(
+                      `/sales/${current.id}/cashier`,
+                      { cashierId: f.get("cashierId") },
+                      crypto.randomUUID(),
+                    );
+                    const res = await api(`/sales/${current.id}`);
+                    setCurrent(res.data);
+                    return `تم تغيير الكاشير إلى ${picked?.name ?? ""}`;
+                  },
+                  () => setChangingCashier(false),
+                );
+              }}
+            >
+              <p className="note">
+                الكاشير الحالي: {current.user?.name ?? "—"}. التقارير والعمولة
+                بتتحسب على الكاشير الجديد بعد التغيير. الوردية والإيصال المطبوع
+                الأصلي بيفضلوا زي ما هما.
+              </p>
+              <Field label="الكاشير الجديد">
+                <select name="cashierId" required defaultValue="">
+                  <option value="" disabled>
+                    اختر الكاشير
+                  </option>
+                  {(cashiers.data?.data ?? [])
+                    .filter((c: Row) => c.id !== current.userId)
+                    .map((c: Row) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Button disabled={action.busy}>تأكيد التغيير</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setChangingCashier(false)}
+              >
+                إلغاء
+              </Button>
+            </form>
+          )}
           <ReceiptView
             sale={sale}
             autoPrint={printOnOpen}
@@ -214,6 +287,16 @@ export function SaleModal({
                   >
                     <ArrowRightLeft size={18} />
                     استبدال منتجات
+                  </Button>
+                )}
+                {canChangeCashier && !inExchange && (
+                  <Button
+                    className="no-print"
+                    variant="outline"
+                    onClick={() => setChangingCashier((v) => !v)}
+                  >
+                    <UserRoundCog size={18} />
+                    تغيير الكاشير
                   </Button>
                 )}
                 {refund && current.status !== "FULLY_RETURNED" && (

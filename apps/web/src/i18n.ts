@@ -131,6 +131,7 @@ export const permissionLabels: Record<string, { label: string; group: string }> 
   "sales.refund": { label: "استرجاع واستبدال المنتجات", group: "المبيعات" },
   "sales.discount": { label: "إعطاء خصم على الفاتورة", group: "المبيعات" },
   "sales.discount_approve": { label: "اعتماد طلبات الخصم للكاشير", group: "المبيعات" },
+  "sales.change_cashier": { label: "تعديل كاشير الفاتورة", group: "المبيعات" },
   "promotions.manage": { label: "إدارة العروض الترويجية والخصومات", group: "المبيعات" },
   "products.view": { label: "عرض قائمة المنتجات والأسعار", group: "المنتجات" },
   "products.create": { label: "إضافة منتجات وتصنيفات جديدة", group: "المنتجات" },

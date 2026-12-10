@@ -16,6 +16,7 @@ import {
   RotateCcw,
   ListFilter,
   Download,
+  Link2,
 } from "lucide-react";
 import {
   ProductImage,
@@ -29,7 +30,8 @@ import { BarcodeLabels } from "../barcodes/BarcodeLabels";
 import { AddVariantRow } from "./AddVariantRow";
 import { SIZE_KEY, COLOR_KEY } from "./variantDraft";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
-import { useAction, readableError } from "../../app/notifications";
+import { useAction, readableError, notify } from "../../app/notifications";
+import { copyText, storeProductLink } from "../shared/store-link";
 import { useData, useAllowed } from "../../hooks/useData";
 import {
   Loading,
@@ -314,6 +316,20 @@ export function Products() {
                         <Printer size={16} />
                         باركود
                       </Button>
+                      {r.storeSlug && r.storeVisible && (
+                        <Button
+                          variant="ghost"
+                          title={storeProductLink(r.storeSlug)}
+                          onClick={() => {
+                            void copyText(storeProductLink(r.storeSlug)).then(
+                              () => notify("تم نسخ رابط المنتج في المتجر"),
+                            );
+                          }}
+                        >
+                          <Link2 size={16} />
+                          نسخ الرابط
+                        </Button>
+                      )}
                       {archive && (
                         <Button
                           variant="ghost"

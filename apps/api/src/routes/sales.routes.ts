@@ -5,7 +5,7 @@ import * as controllers from "../controllers/sales.controller.js";
 export const salesRouter = Router();
 salesRouter.get(
   "/sales/cashiers",
-  can("sales.create"),
+  can("sales.create", "sales.change_cashier"),
   controllers.handleGetSelectableCashiers,
 );
 
@@ -21,6 +21,12 @@ salesRouter.get(
   "/sales/:id",
   can("sales.view_own", "sales.view_all"),
   controllers.handleGetSalesById,
+);
+
+salesRouter.post(
+  "/sales/:id/cashier",
+  can("sales.change_cashier"),
+  controllers.handlePostSalesByIdCashier,
 );
 
 salesRouter.post(

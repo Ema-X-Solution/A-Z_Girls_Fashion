@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, ArrowLeft, Search, Trash2, Upload } from "lucide-react";
+import { ArrowRight, ArrowLeft, Search, Trash2, Upload, Copy } from "lucide-react";
 import { api, patch, post, del } from "../../api";
 import { ar, formatMoney as fm } from "../../i18n";
 import { Button } from "../../components/ui/button";
@@ -7,7 +7,8 @@ import { Pagination } from "../../components/application/Pagination";
 import { usePagination } from "../../hooks/usePagination";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch";
 import { useData } from "../../hooks/useData";
-import { useAction, readableError } from "../../app/notifications";
+import { useAction, readableError, notify } from "../../app/notifications";
+import { copyText, storeProductLink } from "../shared/store-link";
 import {
   Loading,
   ErrorState,
@@ -303,6 +304,23 @@ function StoreProductForm({ product: p, onClose }: { product: Row; onClose?: () 
         <Field label="رابط المنتج" hint="يُنشأ تلقائيًا من اسم المنتج لو تركته فارغًا">
           <input dir="ltr" value={f.storeSlug} onChange={set("storeSlug")} />
         </Field>
+        {f.storeSlug && (
+          <div className="wide store-product-link">
+            <span dir="ltr">{storeProductLink(f.storeSlug)}</span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void copyText(storeProductLink(f.storeSlug)).then(() =>
+                  notify("تم نسخ رابط المنتج في المتجر"),
+                );
+              }}
+            >
+              <Copy size={16} />
+              نسخ الرابط
+            </Button>
+          </div>
+        )}
         <Field label="الوزن (جرام)">
           <input type="number" min="1" value={f.weightGrams} onChange={set("weightGrams")} />
         </Field>
