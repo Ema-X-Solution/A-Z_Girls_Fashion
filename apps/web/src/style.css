@@ -2765,3 +2765,37 @@ input[role="switch"].switch:focus-visible {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Returns listed on the invoice they belong to, each reprintable. */
+.invoice-returns {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--az-border, #e5e5e5);
+  border-radius: 12px;
+  background: var(--az-surface-2, #fafafa);
+}
+.invoice-returns h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.invoice-return-row {
+  padding: 10px 0;
+  border-top: 1px solid var(--az-border, #e5e5e5);
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.invoice-return-row:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+.invoice-return-head,
+.invoice-return-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.invoice-return-foot {
+  justify-content: space-between;
+}

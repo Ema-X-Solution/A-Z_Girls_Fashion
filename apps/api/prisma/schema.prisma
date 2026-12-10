@@ -21,6 +21,7 @@ model User {
   sessions Session[]
   shifts CashShift[]
   sales Sale[]
+  saleReturns SaleReturn[]
 }
 model Role {
   id String @id @default(uuid()) @db.Uuid
@@ -524,6 +525,7 @@ model SalePayment {
 }
 model SaleReturn {
   id String @id @default(uuid()) @db.Uuid
+  number BigInt @unique @default(autoincrement())
   saleId String @db.Uuid
   shiftId String @db.Uuid
   createdBy String @db.Uuid
@@ -535,6 +537,7 @@ model SaleReturn {
   reasonType String @default("CHANGE_MIND")
   createdAt DateTime @default(now())
   sale Sale @relation(fields:[saleId], references:[id])
+  user User @relation(fields:[createdBy], references:[id])
   items SaleReturnItem[]
   exchange Exchange?
   @@index([createdAt])

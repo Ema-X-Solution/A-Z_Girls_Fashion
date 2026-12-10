@@ -181,7 +181,7 @@ export async function refund(
       creditAmount,
       items: { create: items },
     },
-    include: { items: true },
+    include: { items: true, user: { select: { name: true } } },
   });
   const updated = await tx.saleItem.findMany({ where: { saleId } });
   const loyalty = await reverseLoyalty(tx, sale, returnId);
@@ -218,6 +218,7 @@ export async function refund(
       number: sale.number,
       receiptNumber: sale.receiptNumber,
       createdAt: sale.createdAt,
+      total: sale.total,
       receiptSnapshot: sale.receiptSnapshot,
       items: sale.items,
     },
