@@ -38,6 +38,7 @@ const auditActions: Record<string, string> = {
   SHIFT_REOPEN: "إعادة فتح وردية الدرج",
   CASH_MOVEMENT: "حركة نقدية",
   NET_EXCHANGE: "استبدال صافي",
+  CASHIER_CHANGE: "تغيير كاشير فاتورة",
   CATEGORY_RENAME: "إعادة تسمية قسم",
   CATEGORY_ARCHIVE: "أرشفة قسم",
   CATEGORY_DELETE: "حذف قسم",

@@ -9,7 +9,7 @@ import {
   customerPhoneKey,
   customerPhoneSearch,
 } from "@az/shared";
-import { db, assert, json } from "../lib/db.js";
+import { db, assert, json, audit } from "../lib/db.js";
 import { actor } from "../middleware/auth.js";
 import {
   checkout,
@@ -254,6 +254,118 @@ export const handlePostSalesByIdExchanges: RequestHandler = route(() => {
     410,
   );
 });
+
+export const changeCashierSchema = z.object({ cashierId: z.string().uuid() });
+
+// The cashier on an invoice is what reports and commission read, so a
+// correction moves the whole attribution and nothing else: the shift is the
+// cash drawer the money actually landed in, so it stays with the invoice, and
+// operatorId keeps whoever rang it up. Exchange invoices are one attribution
+// unit (the replacement counts for the original invoice's seller), so changing
+// one side alone would leave the pair disagreeing: that change is refused with
+// a clear message instead of being resolved behind the user's back.
+export const handlePostSalesByIdCashier: RequestHandler = route(
+  async (req, res) => {
+    const saleId = uuid(req.params.id),
+      input = changeCashierSchema.parse(req.body),
+      me = actor(req);
+    const result = await db.$transaction(async (tx) => {
+      const sale = await tx.sale.findUnique({
+        where: { id: saleId },
+        select: {
+          id: true,
+          number: true,
+          receiptNumber: true,
+          userId: true,
+          operatorId: true,
+          shiftId: true,
+          user: { select: { name: true } },
+        },
+      });
+      assert(sale, "NOT_FOUND", "الفاتورة غير موجودة", 404);
+      assert(
+        sale.userId === me.id ||
+          sale.operatorId === me.id ||
+          me.permissions.includes("sales.view_all"),
+        "FORBIDDEN",
+        "ليس لديك صلاحية عرض هذه الفاتورة",
+        403,
+      );
+      const exchange = await tx.exchange.findFirst({
+        where: {
+          OR: [
+            { originalSaleId: sale.id },
+            { replacementSaleId: sale.id },
+          ],
+        },
+        select: { originalSaleId: true, replacementSaleId: true },
+      });
+      if (exchange) {
+        const otherId =
+          exchange.originalSaleId === sale.id
+            ? exchange.replacementSaleId
+            : exchange.originalSaleId;
+        const other = await tx.sale.findUnique({
+          where: { id: otherId },
+          select: { number: true, receiptNumber: true },
+        });
+        const ref = other
+          ? (other.receiptNumber ?? `#${other.number}`)
+          : "فاتورة الاستبدال";
+        assert(
+          false,
+          "EXCHANGE_CASHIER_LOCKED",
+          `الفاتورة دي جزء من استبدال مع ${ref}. الكاشير في الاستبدال بيتحسب على بائع الفاتورة الأصلية، فتغييره من هنا هيخلي الفاتورتين مختلفين — التغيير مش مسموح على فواتير الاستبدال.`,
+          409,
+        );
+      }
+      assert(
+        sale.userId !== input.cashierId,
+        "CASHIER_UNCHANGED",
+        "الفاتورة مسجلة بالفعل على الكاشير ده.",
+        400,
+      );
+      const cashier = await tx.user.findFirst({
+        where: {
+          AND: [
+            selectableCashierScope(me),
+            { id: input.cashierId },
+            { active: true },
+          ],
+        },
+        select: { id: true, name: true },
+      });
+      assert(
+        cashier,
+        "CASHIER_INVALID",
+        "الاسم المختار غير متاح لهذا الحساب. اختر اسمًا من قائمة الكاشير.",
+        400,
+      );
+      // Only the attribution moves: the posted receipt snapshot is immutable
+      // (a database trigger refuses any change to it) and the shift keeps the
+      // drawer the money actually landed in.
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: { userId: cashier.id },
+      });
+      await audit(tx, me.id, "CASHIER_CHANGE", sale.id, {
+        invoice: sale.receiptNumber ?? `#${sale.number}`,
+        from: { id: sale.userId, name: sale.user.name },
+        to: { id: cashier.id, name: cashier.name },
+        shiftId: sale.shiftId,
+      });
+      return {
+        id: sale.id,
+        number: sale.number.toString(),
+        receiptNumber: sale.receiptNumber,
+        cashier: { id: cashier.id, name: cashier.name },
+        previousCashier: { id: sale.userId, name: sale.user.name },
+        shiftId: sale.shiftId,
+      };
+    });
+    res.json({ data: result });
+  },
+);
 
 export const handleGetSelectableCashiers: RequestHandler = route(
   async (req, res) => {
