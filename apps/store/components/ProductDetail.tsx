@@ -6,6 +6,7 @@ import { money, type Product } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { useLang } from "@/lib/lang-provider";
 import { ProductMedia } from "./ProductMedia";
+import { ProductShare } from "./ProductShare";
 
 export function ProductDetail({ product }: { product: Product }) {
   const { add } = useCart();
@@ -219,6 +220,7 @@ export function ProductDetail({ product }: { product: Product }) {
             </Link>
           </p>
         )}
+        <ProductShare product={product} />
         {product.description && (
           <p className="line-clamp-4 border-t border-line/70 pt-3 text-xs leading-relaxed text-muted">
             {product.description}
