@@ -9,7 +9,7 @@ import { useLang } from "@/lib/lang-provider";
 // share sheet covers every other app (Instagram, Telegram, Messages…), and it
 // only exists on devices that have one, so the button follows the browser.
 export function ProductShare({ product }: { product: Product }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [nativeShare, setNativeShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
