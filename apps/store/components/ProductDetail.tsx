@@ -35,9 +35,9 @@ export function ProductDetail({ product }: { product: Product }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div
-          className="relative aspect-[3/4] overflow-hidden rounded-3xl border border-line/80 bg-media"
+          className="relative aspect-[3/4] max-lg:aspect-auto max-lg:h-[min(48svh,400px)] overflow-hidden rounded-3xl border border-line/80 bg-media"
           onMouseEnter={() => setZoomed(true)}
           onMouseLeave={() => setZoomed(false)}
           onMouseMove={(event) => {
@@ -66,6 +66,7 @@ export function ProductDetail({ product }: { product: Product }) {
           <ProductMedia
             src={pictures[image]?.url}
             alt={product.title}
+            className="max-lg:object-contain"
             style={{
               transition: "transform 120ms ease-out",
               transform: zoomed ? "scale(2)" : "scale(1)",

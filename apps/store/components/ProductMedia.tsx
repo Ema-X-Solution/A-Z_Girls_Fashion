@@ -16,7 +16,9 @@ export function ProductMedia({
   style?: CSSProperties;
 }) {
   if (src) {
-    return <img src={src} alt={alt} className={className} style={{ width: "100%", height: "100%", objectFit: "cover", ...style }} />;
+    // The fit is a class, not an inline style, so a page can override it at one
+    // breakpoint (the product page shows the whole photo on phones).
+    return <img src={src} alt={alt} className={`object-cover ${className ?? ""}`} style={{ width: "100%", height: "100%", ...style }} />;
   }
   return (
     <div className={`grid h-full w-full place-items-center bg-media ${className ?? ""}`} style={style}>
