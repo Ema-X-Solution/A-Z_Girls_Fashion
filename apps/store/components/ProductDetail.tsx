@@ -18,6 +18,9 @@ export function ProductDetail({ product }: { product: Product }) {
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const touch = useRef<{ x: number; y: number } | null>(null);
+  // A finished swipe must not also count as a press, or the magnifier would
+  // open every time the customer swipes to the next picture.
+  const swiped = useRef(false);
   const sizes = [...new Set(product.variants.map((variant) => variant.size).filter(Boolean))];
   const colors = [...new Set(product.variants.map((variant) => variant.color).filter(Boolean))];
   const [size, setSize] = useState(sizes[0] ?? "");
@@ -30,24 +33,36 @@ export function ProductDetail({ product }: { product: Product }) {
   const chosen = matches.find((variant) => variant.available > 0) ?? matches[0];
   const soldOut = !chosen || chosen.available <= 0;
   const pictures = product.images.length ? product.images : [];
-  const move = (step: number) =>
+  const move = (step: number) => {
+    setZoomed(false);
     setImage((current) => (current + step + pictures.length) % Math.max(pictures.length, 1));
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-3">
         <div
-          className="relative aspect-[3/4] max-lg:aspect-auto max-lg:h-[min(48svh,400px)] overflow-hidden rounded-3xl border border-line/80 bg-media"
-          onMouseEnter={() => setZoomed(true)}
-          onMouseLeave={() => setZoomed(false)}
+          className={`relative aspect-[3/4] max-lg:aspect-auto max-lg:h-[min(48svh,400px)] overflow-hidden rounded-3xl border border-line/80 bg-media ${
+            zoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+          }`}
           onMouseMove={(event) => {
+            if (!zoomed) return;
             const box = event.currentTarget.getBoundingClientRect();
             setOrigin({
               x: ((event.clientX - box.left) / box.width) * 100,
               y: ((event.clientY - box.top) / box.height) * 100,
             });
           }}
-          onClick={() => setZoomed((value) => !value)}
+          onClick={(event) => {
+            // The magnifier belongs to the photo itself: a press on the picture
+            // toggles it, while the arrows, the dots and a swipe never do.
+            if (swiped.current) {
+              swiped.current = false;
+              return;
+            }
+            if ((event.target as HTMLElement).closest("button")) return;
+            setZoomed((value) => !value);
+          }}
           onTouchStart={(event) => {
             touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
           }}
@@ -58,6 +73,7 @@ export function ProductDetail({ product }: { product: Product }) {
             const dy = event.changedTouches[0].clientY - start.y;
             touch.current = null;
             if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+              swiped.current = true;
               const forward = rtl ? dx > 0 : dx < 0;
               move(forward ? 1 : -1);
             }
@@ -116,7 +132,10 @@ export function ProductDetail({ product }: { product: Product }) {
               <button
                 key={picture.url}
                 type="button"
-                onClick={() => setImage(index)}
+                onClick={() => {
+                  setZoomed(false);
+                  setImage(index);
+                }}
                 className={`h-16 w-14 shrink-0 overflow-hidden rounded-xl border ${
                   index === image ? "border-gold" : "border-line"
                 }`}
